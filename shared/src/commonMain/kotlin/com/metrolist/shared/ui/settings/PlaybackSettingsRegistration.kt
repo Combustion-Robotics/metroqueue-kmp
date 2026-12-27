@@ -329,6 +329,15 @@ internal fun SettingsUiRegistryBuilder.registerPlaybackSettings(host: SharedSett
                 settings.crossfadeGapless = it
                 host.onSettingChanged(SettingsChangeEffect.AUDIO, null)
             }
+            if (host.platform != SettingsPlatform.IOS) {
+                switch(
+                    id = "crossfadeOnSkip",
+                    title = stringResource(Res.string.crossfade_on_skip),
+                    description = stringResource(Res.string.crossfade_on_skip_desc),
+                    checked = settings.crossfadeOnSkip,
+                    enabled = settings.crossfadeEnabled,
+                ) { settings.crossfadeOnSkip = it }
+            }
         }
         group("queue", stringResource(Res.string.queue)) {
             switch(
