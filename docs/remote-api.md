@@ -31,7 +31,7 @@ LAN access is plain HTTP. The token is sent in clear text, so do not use it over
 
 "Browser remote" serves a web page at the root address, for example `http://192.168.1.5:8765/`, that shows the current song and controls playback, the queue and song search. Turn on "Allow other devices" as well to open it on another device. It is off by default.
 
-A new browser asks to pair and the app shows a six-digit code. The page exchanges the code for a token and keeps the token in the browser. A code lasts two minutes and five tries. At most three codes can be requested per minute, and ten wrong codes within ten minutes block pairing for five minutes. The paired browser appears under Clients, where Revoke disconnects it. The code only shows inside the app window, so on a phone the app must be open on screen to read it.
+A new browser asks to pair and the app shows a six-digit code. The page exchanges the code for a token and keeps the token in the browser. A code lasts two minutes and five tries. At most three codes can be requested per minute, and ten wrong codes within ten minutes block pairing for five minutes. The paired browser appears under Clients, where Revoke disconnects it. On Android, a notification shows the code while the app is not on screen.
 
 A browser client can only run the operations in `BrowserRemote.OPERATIONS`: playback, the queue and song search. It cannot change playlists, the library, downloads or settings, and cannot use MCP. Add an operation there when the page needs it.
 

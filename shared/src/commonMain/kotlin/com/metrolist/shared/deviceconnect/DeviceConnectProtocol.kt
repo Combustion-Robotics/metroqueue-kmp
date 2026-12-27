@@ -30,6 +30,8 @@ object DcMessageTypes {
     const val AUTH_RESULT = "auth_result"
     const val DEVICE_INFO = "device_info"
     const val PLAYBACK = "playback"
+    const val LIBRARY_REQUEST = "library_request"
+    const val LIBRARY = "library"
     const val PING = "ping"
     const val PONG = "pong"
     const val BYE = "bye"
@@ -44,10 +46,15 @@ object DcMessageTypes {
             AUTH_RESULT,
             DEVICE_INFO,
             PLAYBACK,
+            LIBRARY_REQUEST,
+            LIBRARY,
             PING,
             PONG,
             BYE,
         )
+
+    /** Frequent messages that would push everything else out of the log. */
+    internal val UNLOGGED_TYPES = setOf(PLAYBACK, LIBRARY, PING, PONG)
 }
 
 /** Encrypted sequence numbers increase per sender; zero is reserved for cleartext handshakes. */
@@ -85,6 +92,8 @@ data class IdentityPayload(
     val resolved: Boolean,
     val hasPair: Boolean,
     val supportsCodePairing: Boolean = false,
+    /** A signed-out TV asks to pair with a signed-in device, or a signed-in device can pair with such a TV. */
+    val pairsSignedOutTv: Boolean = false,
 )
 
 @Serializable
@@ -126,6 +135,7 @@ data class DeviceInfoPayload(
     val supportsPlaybackClock: Boolean = false,
     val supportsPlaybackPitch: Boolean = false,
     val deviceType: String = DeviceConnectDeviceType.UNKNOWN.wireName,
+    val sharesLibrary: Boolean = false,
 )
 
 @Serializable
@@ -135,6 +145,20 @@ internal data class PlaybackChunkPayload(
     val count: Int,
     val totalBytes: Int,
     val data: String,
+)
+
+/** Asks for the library, or for the songs of [playlistId]. */
+@Serializable
+internal data class LibraryRequestPayload(
+    val requestId: Long,
+    val playlistId: String? = null,
+)
+
+/** One part of the answer to a [LibraryRequestPayload]. Without a [chunk], there is no answer. */
+@Serializable
+internal data class LibraryChunkPayload(
+    val requestId: Long,
+    val chunk: PlaybackChunkPayload? = null,
 )
 
 @Serializable
@@ -172,6 +196,8 @@ fun decodePayload(
         DcMessageTypes.AUTH_RESULT -> DcJson.decodeFromString<AuthResultPayload>(json)
         DcMessageTypes.DEVICE_INFO -> DcJson.decodeFromString<DeviceInfoPayload>(json)
         DcMessageTypes.PLAYBACK -> DcJson.decodeFromString<PlaybackChunkPayload>(json)
+        DcMessageTypes.LIBRARY_REQUEST -> DcJson.decodeFromString<LibraryRequestPayload>(json)
+        DcMessageTypes.LIBRARY -> DcJson.decodeFromString<LibraryChunkPayload>(json)
         DcMessageTypes.PING -> DcJson.decodeFromString<PingPayload>(json)
         DcMessageTypes.PONG -> DcJson.decodeFromString<PongPayload>(json)
         DcMessageTypes.BYE -> DcJson.decodeFromString<ByePayload>(json)

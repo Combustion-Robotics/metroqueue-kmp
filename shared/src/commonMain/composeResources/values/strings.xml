@@ -2071,6 +2071,16 @@
     <string name="device_connect_pair_same_account_message">%1$s uses the same account. Approve this device?</string>
     <string name="device_connect_pair_code_message">Confirm this code matches on %1$s, then approve on both devices.</string>
     <string name="device_connect_pair_code_accessibility">Pairing code: %1$s</string>
+    <!-- Translators: Shown on a signed-in device while it pairs with a TV that is signed out. %1$s is the name of the TV. -->
+    <string name="device_connect_pair_library_message">%1$s is a TV without an account. It will show your library, including private playlists, and keep a copy until you forget this device on the TV.</string>
+    <!-- Translators: Title of a page on a signed-out TV that shows the library of a paired device. %1$s is the name of that device. -->
+    <string name="device_connect_library_title">Library of %1$s</string>
+    <!-- Translators: Shown on a signed-out TV when a page of a paired device's library is not on the TV. %1$s is the name of that device. -->
+    <string name="device_connect_library_not_loaded">This is not on the TV yet. Open Metrolist on %1$s to load it.</string>
+    <!-- Translators: Name of the Android notification category for codes that pair another device or a web browser. -->
+    <string name="pairing_requests">Pairing requests</string>
+    <!-- Translators: Title of a notification. %1$s is the name of the device or web browser; %2$s is the pairing code. -->
+    <string name="pairing_notification_title">Pair with %1$s: %2$s</string>
     <string name="device_connect_waiting_peer">Waiting for the other device…</string>
     <string name="device_connect_forget">Forget</string>
     <string name="device_connect_forget_failed">Could not save that the device was forgotten. Reopen Metrolist and check that it is no longer paired.</string>

@@ -94,7 +94,21 @@ Normalize personal sync IDs `||account-id` to `account-id` and channel IDs `chan
 
 Login retains a valid identity extracted from the WebView. If it is missing, account discovery may recover the identity from exactly one account; multiple accounts require selection. Cookie-only sign-in and restored sessions may also recover the API's selected account. Windows uses the helper credentials for discovery before validating and saving the selected account. An empty selectable list after helper login may reuse its validated identity.
 
-Unresolved account IDs cannot pair. Exchange the `resolved` flag without an account proof so peers can show identity recovery instead of a false account mismatch. Obtain fresh account identity by signing in and selecting the same channel. Never guess a channel or allow unresolved identities. Genuine mismatches stay blocked.
+Unresolved account IDs cannot pair. Exchange the `resolved` flag without an account proof so peers can show identity recovery instead of a false account mismatch. Obtain fresh account identity by signing in and selecting the same channel. Never guess a channel or allow unresolved identities. Genuine mismatches stay blocked, except for a signed-out TV.
+
+## Signed-out TV
+
+A TV without an account can pair with a signed-in device. Both peers must advertise `pairsSignedOutTv` in `IDENTITY` and support code pairing, and both people must still approve the same code. A signed-out TV sends `true`, a signed-out device that is not a TV sends `false`. Two different accounts, and a signed-in device with a signed-out phone or desktop, stay blocked. Apps without the field also block the pair.
+
+In such a session the signed-in device sets `sharesLibrary` in `DEVICE_INFO`, and only then may the TV send `LIBRARY_REQUEST`. Without a `playlistId` it asks for the library: liked songs, playlists, albums and artists. With one it asks for the songs of that playlist, which must be in the library. The answer is gzipped JSON in `LIBRARY` chunks with the same limits as playback state; a message without a chunk means there is no answer. Playback messages can go between the chunks. A request in any other session is a protocol violation.
+
+`PhoneLibrary` copies only the fields the TV needs, on both sides. Account tokens, local files, uploaded songs, hidden items and covers stored on the device never leave it. Saved YouTube playlists are left out until the library has loaded for the current account, because the database does not record whose they are.
+
+Android TV keeps the copy in `noBackupFilesDir/phone_libraries`, so it also works while the other device is away. `PhoneLibraries` refreshes it on connection and every 15 minutes, loads playlists in advance and deletes the copy after the device is forgotten on the TV. It appears at the top of the TV's library while the TV is signed out. The TV plays the songs itself without an account, so songs that YouTube only plays for signed-in users fail there.
+
+## Pairing notification
+
+On Android, `PairingNotification` shows the code of a Device Connect or browser remote pairing while the app is not on screen. Tapping it opens the app, where the pairing is approved. The notification goes away when the pairing ends or its code expires.
 
 ## Opt-in network tests
 
