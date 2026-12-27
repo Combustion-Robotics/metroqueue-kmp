@@ -2041,6 +2041,7 @@ fun QueueScreen(
                                 },
                                 snackbarHostState = snackbarHostState,
                                 reorder = viewModel::reorderQueueEntries,
+                                analyze = viewModel::requestMixingAnalysis,
                             )
                         }
                     }
