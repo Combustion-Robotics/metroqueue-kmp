@@ -6,6 +6,7 @@ import com.metrolist.shared.equalizer.EqualizerProfiles
 import com.metrolist.shared.equalizer.MAX_AUDIO_BOOST_DB
 import com.metrolist.shared.equalizer.MIN_AUDIO_PREAMP_DB
 import com.metrolist.shared.equalizer.ParametricEqualizer
+import com.metrolist.shared.playback.automix.IosMixTap
 import com.metrolist.shared.utils.Logger
 import com.metrolist.shared.youtube.playback.PlaybackEventKind
 import com.metrolist.shared.youtube.playback.PlaybackEventLog
@@ -19,10 +20,13 @@ import kotlinx.cinterop.FloatVar
 import kotlinx.cinterop.StableRef
 import kotlinx.cinterop.alloc
 import kotlinx.cinterop.asStableRef
+import kotlinx.cinterop.free
 import kotlinx.cinterop.get
 import kotlinx.cinterop.memScoped
+import kotlinx.cinterop.nativeHeap
 import kotlinx.cinterop.pointed
 import kotlinx.cinterop.ptr
+import kotlinx.cinterop.readValue
 import kotlinx.cinterop.reinterpret
 import kotlinx.cinterop.set
 import kotlinx.cinterop.staticCFunction
@@ -47,6 +51,8 @@ import platform.CoreAudioTypes.kAudioFormatFlagIsFloat
 import platform.CoreFoundation.CFRelease
 import platform.CoreMedia.CMItemCount
 import platform.CoreMedia.CMItemCountVar
+import platform.CoreMedia.CMTimeGetSeconds
+import platform.CoreMedia.CMTimeRange
 import platform.MediaToolbox.MTAudioProcessingTapCallbacks
 import platform.MediaToolbox.MTAudioProcessingTapCreate
 import platform.MediaToolbox.MTAudioProcessingTapFlags
@@ -67,7 +73,11 @@ internal class IosAudioTapState(
     val normalizationGain: StateFlow<Float>,
     val pitch: StateFlow<Float>,
     val pitchAvailable: MutableStateFlow<Boolean>,
+    val mix: IosMixTap,
 ) {
+    // Allocated once, because the audio thread must not allocate.
+    private val sourceTime = nativeHeap.alloc<CMTimeRange>()
+
     @Volatile private var configuration = EqualizerProfiles.configuration
     private val configurationJob =
         scope.launch {
@@ -106,6 +116,21 @@ internal class IosAudioTapState(
 
     fun currentConfiguration() = configuration
 
+    /** The song's own audio, with a Mix blend in place of it. Pitch, normalization and equalizer then apply to both alike. */
+    fun readSource(
+        tap: MTAudioProcessingTapRef?,
+        frames: CMItemCount,
+        buffers: CPointer<AudioBufferList>,
+        flagsOut: CPointer<MTAudioProcessingTapFlagsVar>,
+        framesOut: CPointer<CMItemCountVar>,
+    ): OSStatus {
+        val status = MTAudioProcessingTapGetSourceAudio(tap, frames, buffers, flagsOut, sourceTime.ptr, framesOut)
+        if (status == 0 && supportsFloat32) {
+            mix.process(buffers, framesOut.pointed.value.toInt(), channelCount, CMTimeGetSeconds(sourceTime.start.readValue()))
+        }
+        return status
+    }
+
     fun preparePitchUnit(
         tap: MTAudioProcessingTapRef?,
         processingFormat: CPointer<AudioStreamBasicDescription>,
@@ -132,7 +157,7 @@ internal class IosAudioTapState(
         if (createNow) {
             val created =
                 IosPitchAudioUnit.create(processingFormat, frames) { count, buffers, framesOut, flagsOut ->
-                    MTAudioProcessingTapGetSourceAudio(tap, count.toLong(), buffers, flagsOut, null, framesOut)
+                    readSource(tap, count.toLong(), buffers, flagsOut, framesOut)
                 }
             var published = false
             var updateAvailability = false
@@ -182,7 +207,7 @@ internal class IosAudioTapState(
                                 format.mChannelsPerFrame = channels
                                 format.mFormatFlags = flags
                                 IosPitchAudioUnit.create(format.ptr, frames) { count, buffers, framesOut, flagsOut ->
-                                    MTAudioProcessingTapGetSourceAudio(tap, count.toLong(), buffers, flagsOut, null, framesOut)
+                                    readSource(tap, count.toLong(), buffers, flagsOut, framesOut)
                                 }
                             }
                         synchronized(pitchUnitLock) {
@@ -243,6 +268,7 @@ internal class IosAudioTapState(
         configurationJob.cancel()
         pitchJob.cancel()
         releasePitchUnit()
+        nativeHeap.free(sourceTime)
     }
 }
 
@@ -254,6 +280,7 @@ internal fun installIosAudioProcessingTap(
     normalizationGain: StateFlow<Float>,
     pitch: StateFlow<Float>,
     pitchAvailable: MutableStateFlow<Boolean>,
+    mix: IosMixTap,
     onReady: (Boolean) -> Unit,
 ) {
     asset.loadTracksWithMediaType(AVMediaTypeAudio) { tracks, error ->
@@ -275,7 +302,7 @@ internal fun installIosAudioProcessingTap(
             return@loadTracksWithMediaType
         }
         val tap =
-            createIosAudioProcessingTap(scope, normalizationGain, pitch, pitchAvailable) ?: run {
+            createIosAudioProcessingTap(scope, normalizationGain, pitch, pitchAvailable, mix) ?: run {
                 PlaybackEventLog.error(
                     PlaybackEventKind.PLAYER,
                     "AVFoundation could not create an audio processing tap",
@@ -300,8 +327,9 @@ private fun createIosAudioProcessingTap(
     normalizationGain: StateFlow<Float>,
     pitch: StateFlow<Float>,
     pitchAvailable: MutableStateFlow<Boolean>,
+    mix: IosMixTap,
 ): MTAudioProcessingTapRef? {
-    val state = IosAudioTapState(scope, normalizationGain, pitch, pitchAvailable)
+    val state = IosAudioTapState(scope, normalizationGain, pitch, pitchAvailable, mix)
     val stableState = StableRef.create(state)
     return memScoped {
         val callbacks = alloc<MTAudioProcessingTapCallbacks>()
@@ -361,6 +389,7 @@ private fun prepareIosAudioTap(
     state.channelCount = channels
     state.maxFrames = frames
     state.supportsFloat32 = format.mBitsPerChannel == 32u && format.mFormatFlags and kAudioFormatFlagIsFloat != 0u
+    state.mix.sampleRate = if (state.supportsFloat32) state.sampleRate else 0
     state.samples = FloatArray(frames * channels)
     state.equalizer = ParametricEqualizer(state.sampleRate, channels, frames)
     val details =
@@ -384,6 +413,7 @@ private fun unprepareIosAudioTap(tap: MTAudioProcessingTapRef?) {
     val state = audioTapState(tap) ?: return
     state.releasePitchUnit()
     state.pitchAvailable.value = false
+    state.mix.sampleRate = 0
     state.sampleRate = 0
     state.channelCount = 0
     state.maxFrames = 0
@@ -417,7 +447,7 @@ private fun processIosAudioTap(
                 pitchUnit.render(numberFrames.toInt(), buffers, pitch, framesOut, sourceFlags)
             }
         } else {
-            MTAudioProcessingTapGetSourceAudio(tap, numberFrames, buffers, sourceFlags, null, framesOut)
+            state.readSource(tap, numberFrames, buffers, sourceFlags, framesOut)
         }
     if (status != 0) {
         if (pitchUnit != null) {

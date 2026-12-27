@@ -26,6 +26,11 @@ import com.metrolist.shared.model.SongItem
 import com.metrolist.shared.model.artworkExplicitness
 import com.metrolist.shared.network.OfflineModeException
 import com.metrolist.shared.network.endWhenOfflineModeBlocks
+import com.metrolist.shared.playback.automix.AUTOMIX_ARM_LEAD_MS
+import com.metrolist.shared.playback.automix.AUTOMIX_HANDOFF_TOLERANCE_MS
+import com.metrolist.shared.playback.automix.AutomixTransition
+import com.metrolist.shared.playback.automix.IosMixHandoff
+import com.metrolist.shared.playback.automix.IosMixTap
 import com.metrolist.shared.settings.AnimatedCoverResolution
 import com.metrolist.shared.settings.Settings
 import com.metrolist.shared.state.GlobalYouTube
@@ -418,6 +423,23 @@ class MusicPlayer internal constructor(
     private var audioTapInstalled = false
     private var audioTapAttempted = false
     private var audioTapGain = MutableStateFlow(1f)
+    private var audioTapMix = IosMixTap()
+
+    // Set while a blend into the prepared song is armed.
+    private var mixHandoff: IosMixHandoff? = null
+    private val mixRevisionFlow = MutableStateFlow(0L)
+
+    /** Changes when an armed blend was lost or a new one may be possible, so the controller prepares it again. */
+    internal val mixRevision: StateFlow<Long> = mixRevisionFlow.asStateFlow()
+
+    /** Whether the queue is mixed. Its items then need an audio tap, which holds the blends. */
+    internal var mixing = false
+        set(value) {
+            if (field == value) return
+            field = value
+            // The song that is about to load gets its tap from the start.
+            if (!isQueueTransitionPending) ensureAudioTapIfNeeded()
+        }
     private val activePitchAvailability = MutableStateFlow(MutableStateFlow(false))
 
     @OptIn(ExperimentalCoroutinesApi::class)
@@ -439,9 +461,11 @@ class MusicPlayer internal constructor(
         var audioTapInstalled: Boolean = false,
         var audioTapAttempted: Boolean = false,
         val audioTapGain: MutableStateFlow<Float> = MutableStateFlow(1f),
+        val audioTapMix: IosMixTap = IosMixTap(),
         val pitchAvailability: MutableStateFlow<Boolean> = MutableStateFlow(canUseIosAudioProcessingTap(resource, resource.url)),
         var observations: List<IosKeyValueObservation> = emptyList(),
         var positionObserver: Any? = null,
+        var mixed: Boolean = false,
     ) {
         fun closeObservations() {
             observations.forEach { it.close() }
@@ -491,6 +515,7 @@ class MusicPlayer internal constructor(
         var durationMs = 0L
         var nextSwitchMs: Long? = null
         val audioTapGain = MutableStateFlow(1f)
+        val audioTapMix = IosMixTap()
         val pitchAvailability = MutableStateFlow(prepared.pitchAvailability.value)
         var outgoingGain = 1f
         var incomingGain = 1f
@@ -518,6 +543,7 @@ class MusicPlayer internal constructor(
         val audioTapInstalled: Boolean,
         val audioTapAttempted: Boolean,
         val audioTapGain: MutableStateFlow<Float>,
+        val audioTapMix: IosMixTap,
         val pitchAvailability: MutableStateFlow<Boolean>,
         val capture: IosPlaybackCapture?,
         val bridgeFile: String?,
@@ -877,7 +903,7 @@ class MusicPlayer internal constructor(
 
     private fun needsAudioTap(resource: PlaybackResource?): Boolean {
         val gain = normalizationGain(resource)
-        return (airPlayRoute && gain != 1f) ||
+        return mixing || (airPlayRoute && gain != 1f) ||
             needsIosAudioProcessingTap(
                 equalizerIdentity = EqualizerProfiles.configuration.isIdentity,
                 normalizationGain = gain,
@@ -909,7 +935,8 @@ class MusicPlayer internal constructor(
             val nextResource = prepared.resource
             val nextIndex = prepared.queueIndex
             cancelPreparedPlayback()
-            preparedPlayback = createPreparedPlayback(nextSong, nextResource, nextIndex)
+            preparedPlayback = createPreparedPlayback(nextSong, nextResource, nextIndex)?.also { it.mixed = prepared.mixed }
+            mixRevisionFlow.update { it + 1 }
         }
     }
 
@@ -1044,6 +1071,7 @@ class MusicPlayer internal constructor(
                 val singlePlayer = session.currentRoute.hasSinglePlayerOutput()
                 if (singlePlayerRoute != singlePlayer) {
                     singlePlayerRoute = singlePlayer
+                    disarmMix()
                     if (!singlePlayer && !completeCrossfadeBridge()) discardCrossfadeBridge()
                     // The route switch interrupts the audio itself, so the early end can change with it.
                     if (crossfadeBridge == null) setCrossfadeSwitch(plannedCrossfadeSwitchMs(playbackEndMs(), nativePositionMs()))
@@ -1165,6 +1193,7 @@ class MusicPlayer internal constructor(
                     it.resource.headers == headers && (!shouldInstallTap || it.audioTapInstalled || it.audioTapAttempted)
             }
 
+        disarmMix()
         discardCrossfadeBridge()
         // The new item does not hold the previous song's tail, so its play ends here even when a failed reload brings the
         // mixed file back.
@@ -1207,6 +1236,7 @@ class MusicPlayer internal constructor(
                             audioTapInstalled = audioTapInstalled,
                             audioTapAttempted = audioTapAttempted,
                             audioTapGain = audioTapGain,
+                            audioTapMix = audioTapMix,
                             pitchAvailability = activePitchAvailability.value,
                             capture = playbackCapture?.also { it.users++ },
                             bridgeFile = bridgeFile,
@@ -1293,6 +1323,7 @@ class MusicPlayer internal constructor(
         audioTapInstalled = reusablePrepared?.audioTapInstalled ?: false
         audioTapAttempted = reusablePrepared?.audioTapAttempted ?: shouldInstallTap
         audioTapGain = reusablePrepared?.audioTapGain ?: MutableStateFlow(1f)
+        audioTapMix = reusablePrepared?.audioTapMix ?: IosMixTap()
         activePitchAvailability.value = reusablePrepared?.pitchAvailability ?: MutableStateFlow(tapCapable)
         audioProcessingReady = reusablePrepared?.audioProcessingReady ?: !shouldInstallTap
         if (reusablePrepared == null && !audioProcessingReady) {
@@ -1303,12 +1334,14 @@ class MusicPlayer internal constructor(
                 audioTapGain,
                 playbackPitch,
                 activePitchAvailability.value,
+                audioTapMix,
             ) { installed ->
                 scope.launch(Dispatchers.Main.immediate) {
                     // currentItem may return a different Kotlin wrapper, so compare the native items.
                     if (player.currentItem != playerItem) return@launch
                     audioTapInstalled = installed
                     audioProcessingReady = true
+                    mixRevisionFlow.update { it + 1 }
                     applyPlaybackVolume()
                     if (wantsPlayback && !isResourceReloadSeekPending) {
                         configureAudioSession()
@@ -1485,6 +1518,7 @@ class MusicPlayer internal constructor(
                         audioTapInstalled = prepared.audioTapInstalled
                         audioTapAttempted = prepared.audioTapAttempted
                         audioTapGain = prepared.audioTapGain
+                        audioTapMix = prepared.audioTapMix
                         activePitchAvailability.value = prepared.pitchAvailability
                         resourceReloadGeneration++
                         isResourceReloadSeekPending = false
@@ -1534,6 +1568,7 @@ class MusicPlayer internal constructor(
         val _ = completeCrossfadeBridge()
         playbackCommandEvents.update { it + 1 }
         failedPlaybackWanted = false
+        pauseMix()
         _currentPosition.value = currentPositionMs()
         pauseOnMute.cancelResume()
         wasPlayingBeforeInterruption = false
@@ -1701,6 +1736,7 @@ class MusicPlayer internal constructor(
         _currentPosition.value = currentPositionMs()
         sampleChanges.trySend(Unit)
         cancelActiveCrossfade()
+        seekMix(position)
         finishBridgeOverlap(keepGain = position < bridgeHeadMs)
         // A seek near the end moves the fade, and a seek back gives a bridge that came too late another chance.
         val bridge = crossfadeBridge
@@ -1809,7 +1845,8 @@ class MusicPlayer internal constructor(
                 playbackOutputGain(
                     _volume.value,
                     sleepTimerGain,
-                    incomingGain,
+                    // A blend holds its own levels, and its handoff fades inside the taps.
+                    if (mixHandoff != null) 1f else incomingGain,
                     playerNormalizationGain(nextNormalizationGain, prepared.audioTapInstalled),
                 )
         }
@@ -1836,6 +1873,7 @@ class MusicPlayer internal constructor(
         song: SongItem,
         resource: PlaybackResource,
         queueIndex: Int,
+        mixed: Boolean = false,
     ) {
         if (isListenTogetherActive() || completeCrossfadeBridge()) return
         if (queue.songs.value
@@ -1847,13 +1885,15 @@ class MusicPlayer internal constructor(
         preparedPlayback?.takeIf { it.song.id == song.id && it.queueIndex == queueIndex }?.let { prepared ->
             // A re-resolved stream gets a fresh URL; replacing the incoming player mid-crossfade cuts the transition.
             if (prepared.resource.url == resource.url || crossfadeStartMs != null || crossfadeAwaitingIncoming ||
-                crossfadeBridge?.queued == true
+                crossfadeBridge?.queued == true || mixHandoff != null
             ) {
+                if (prepared.mixed && !mixed) disarmMix()
+                prepared.mixed = mixed
                 return
             }
         }
         cancelPreparedPlayback()
-        preparedPlayback = createPreparedPlayback(song, resource, queueIndex)
+        preparedPlayback = createPreparedPlayback(song, resource, queueIndex)?.also { it.mixed = mixed }
     }
 
     private fun createPreparedPlayback(
@@ -1915,6 +1955,7 @@ class MusicPlayer internal constructor(
                 prepared.audioTapGain,
                 playbackPitch,
                 prepared.pitchAvailability,
+                prepared.audioTapMix,
             ) { installed ->
                 scope.launch(Dispatchers.Main.immediate) {
                     prepared.audioTapInstalled = installed
@@ -1957,6 +1998,8 @@ class MusicPlayer internal constructor(
 
     // Skipping during a fade finishes it quickly and keeps the incoming track playing instead of restarting it.
     internal fun finishCrossfadeForSkip(): Boolean {
+        // Before a blend starts, Next plays the song from its beginning rather than where the blend leaves it.
+        mixHandoff?.takeIf { wantsPlayback && nativePositionMs() >= it.startMs }?.let { return finishPreparedPlaybackTransition() }
         val startMs = crossfadeStartMs ?: return false
         val endMs = crossfadeEndMs ?: return false
         if (!wantsPlayback || preparedPlayback?.player?.timeControlStatus != AVPlayerTimeControlStatusPlaying) return false
@@ -2031,7 +2074,84 @@ class MusicPlayer internal constructor(
         sampleChanges.trySend(Unit)
     }
 
+    /** The stream the song plays from or is loaded with, so its audio is not resolved a second time. */
+    internal fun loadedResource(songId: String): PlaybackResource? =
+        _currentPlaybackResource.value?.takeIf { it.videoId == songId } ?: preparedPlayback?.resource?.takeIf { it.videoId == songId }
+
+    /** The rate to render a blend into the current song at, or null while the two players cannot take one. */
+    internal fun mixSampleRate(nextSongId: String): Int? {
+        val prepared = preparedPlayback?.takeIf { it.mixed && it.song.id == nextSongId } ?: return null
+        // CarPlay and AirPlay render one player only. At another speed the tap no longer gets the song's own frames.
+        if (!mixing || singlePlayerRoute || _playbackSpeed.value != 1f || fadingOut != null || crossfadeStartMs != null) return null
+        if (!audioTapInstalled || !prepared.audioTapInstalled || prepared.item.status != AVPlayerItemStatusReadyToPlay) return null
+        return audioTapMix.sampleRate.takeIf { it > 0 }
+    }
+
+    /** Whether a blend into the next song is audible, so an edit of it has to wait. */
+    internal val isMixAudible: Boolean get() = mixHandoff?.let { nativePositionMs() >= it.startMs } == true
+
+    /** The next song and how far the blend into it is at [positionMs], while one is audible. */
+    internal fun mixProgress(positionMs: Long): Pair<SongItem, Float>? {
+        val mix = mixHandoff?.takeIf { positionMs >= it.startMs } ?: return null
+        val next = preparedPlayback?.song ?: return null
+        return next to mix.progressAt(positionMs)
+    }
+
+    /** Plays [transition] at the end of the current song. [incomingGain] is the next song's loudness gain relative to it. */
+    internal fun armMix(
+        nextSongId: String,
+        transition: AutomixTransition,
+        incomingGain: Float,
+    ): Boolean {
+        if (mixSampleRate(nextSongId) != transition.sampleRate || isMixAudible) return false
+        val prepared = preparedPlayback ?: return false
+        if (nativePositionMs() >= transition.fadeStartMs - AUTOMIX_ARM_LEAD_MS) return false
+        val handoff =
+            IosMixHandoff(transition, player, prepared.player, prepared.audioTapMix, scope, playbackEndMs()) { sampleChanges.trySend(Unit) }
+        if (!audioTapMix.arm(transition, incomingGain, handoff.tailFrames)) return false
+        // An edited blend replaces the one that waits here.
+        val _ = mixHandoff?.finish()
+        mixHandoff = handoff
+        handoff.prepare()
+        applyPlaybackVolume()
+        sampleChanges.trySend(Unit)
+        return true
+    }
+
+    /** Takes an armed blend out, so both songs play as they are. [retry] lets the controller prepare it again. */
+    internal fun disarmMix(retry: Boolean = true) {
+        audioTapMix.clear()
+        if (retry) mixRevisionFlow.update { it + 1 }
+        val handoff = mixHandoff ?: return
+        mixHandoff = null
+        handoff.cancel()
+        applyPlaybackVolume()
+        sampleChanges.trySend(Unit)
+    }
+
+    private fun pauseMix() {
+        val mix = mixHandoff ?: return
+        // Behind the blend only the next song is left to pause.
+        if (nativePositionMs() >= mix.endMs && finishPreparedPlaybackTransition()) return
+        mix.reset()
+    }
+
+    private fun seekMix(positionMs: Long) {
+        audioTapMix.resetClock()
+        val mix = mixHandoff
+        when {
+            // Lets a blend that came too late be prepared after a seek back.
+            mix == null -> mixRevisionFlow.update { it + 1 }
+
+            // Behind the blend the song plays on to its own end.
+            positionMs >= mix.endMs - AUTOMIX_HANDOFF_TOLERANCE_MS -> disarmMix()
+
+            else -> mix.reset()
+        }
+    }
+
     private fun cancelPreparedPlayback() {
+        disarmMix()
         discardCrossfadeBridge()
         finishFadeOut()
         preparedPlayback?.let { prepared ->
@@ -2054,6 +2174,8 @@ class MusicPlayer internal constructor(
         prepared: PreparedPlayback,
         durationMs: Long,
     ): Long {
+        // A mixed pair without a finished blend changes gaplessly.
+        if (prepared.mixed && !singlePlayerRoute) return 0L
         val incomingDuration = CMTimeGetSeconds(prepared.item.duration)
         val knownIncomingDurationMs =
             if (!incomingDuration.isFinite() || incomingDuration <= 0.0) {
@@ -2115,6 +2237,8 @@ class MusicPlayer internal constructor(
                 bridgeStart?.takeIf { wantsPlayback && it > positionMs },
                 switchRelease?.takeIf { wantsPlayback && it > positionMs },
                 bridgeOverlap?.endMs?.takeIf { wantsPlayback && it > positionMs },
+                mixHandoff?.scheduleMs?.takeIf { wantsPlayback && it > positionMs },
+                mixHandoff?.releaseMs?.takeIf { wantsPlayback && it > positionMs },
             ).minOrNull()
         playbackObservation?.update(
             intervalMs = if (wantsPlayback) iosPlaybackSampleIntervalMs(uiObserving) else null,
@@ -2177,6 +2301,14 @@ class MusicPlayer internal constructor(
                 crossfadeEndMs = null
                 crossfadeAwaitingIncoming = true
                 applyPlaybackVolume()
+            }
+            return
+        }
+        mixHandoff?.let { mix ->
+            if (positionMs >= mix.releaseMs) {
+                finishPreparedPlaybackTransition()
+            } else {
+                mix.update(positionMs, isPlaying = player.timeControlStatus == AVPlayerTimeControlStatusPlaying)
             }
             return
         }
@@ -2393,6 +2525,7 @@ class MusicPlayer internal constructor(
                         bridge.audioTapGain,
                         playbackPitch,
                         bridge.pitchAvailability,
+                        bridge.audioTapMix,
                     ) { installed ->
                         scope.launch(Dispatchers.Main.immediate) {
                             if (crossfadeBridge !== bridge) return@launch
@@ -2599,6 +2732,8 @@ class MusicPlayer internal constructor(
             cancelPreparedPlayback()
             return false
         }
+        val mixStarted = mixHandoff?.finish() == true
+        mixHandoff = null
         if (bridge == null) discardCrossfadeBridge()
         // The previous song stays audible in the bridge's mixed start, so its play counts until that ends.
         if (bridge != null) beginCrossfadeReporting(prepared)
@@ -2684,7 +2819,7 @@ class MusicPlayer internal constructor(
             oldPlayer.pause()
             oldPlayer.replaceCurrentItemWithPlayerItem(null)
         }
-        val incomingWasPlaying = crossfadeStartMs != null || bridge != null
+        val incomingWasPlaying = crossfadeStartMs != null || bridge != null || mixStarted
         val incomingItem = bridge?.item ?: prepared.item
         if (bridge == null) player = prepared.player
         if (playbackCapture === prepared.capture) playbackCache?.release(prepared.capture) else playbackCapture = prepared.capture
@@ -2692,6 +2827,7 @@ class MusicPlayer internal constructor(
         audioTapInstalled = bridge?.audioTapInstalled ?: prepared.audioTapInstalled
         audioTapAttempted = bridge?.audioTapAttempted ?: prepared.audioTapAttempted
         audioTapGain = bridge?.audioTapGain ?: prepared.audioTapGain
+        audioTapMix = if (bridge != null) bridge.audioTapMix else prepared.audioTapMix
         activePitchAvailability.value = bridge?.pitchAvailability ?: prepared.pitchAvailability
         preparedPlayback = null
         crossfadeStartMs = null
@@ -2881,7 +3017,9 @@ class MusicPlayer internal constructor(
 
     private fun skipDetectedSilence(positionMs: Long) {
         val currentPlayerInstanceId = playbackInstanceIdForCurrentPlayer(playbackInstanceId, crossfadeOutgoingInstance?.first)
-        if (isListenTogetherActive() || !wantsPlayback || !Settings.shared.skipSilence || silenceMapSongId != _currentSong.value?.id ||
+        // The blends are placed on the songs as they are, silence included.
+        if (mixing || isListenTogetherActive() || !wantsPlayback || !Settings.shared.skipSilence ||
+            silenceMapSongId != _currentSong.value?.id ||
             silenceMapPlaybackInstanceId != currentPlayerInstanceId
         ) {
             return
@@ -2912,6 +3050,7 @@ class MusicPlayer internal constructor(
 
     fun setPlaybackSpeed(speed: Float) {
         val clamped = normalizePlaybackTempo(speed) ?: return
+        if (_playbackSpeed.value != clamped) disarmMix()
         _playbackSpeed.value = clamped
         val algorithm = audioTimePitchAlgorithm(clamped)
         player.currentItem?.audioTimePitchAlgorithm = algorithm
@@ -3072,6 +3211,7 @@ class MusicPlayer internal constructor(
         audioTapInstalled = fallback.audioTapInstalled
         audioTapAttempted = fallback.audioTapAttempted
         audioTapGain = fallback.audioTapGain
+        audioTapMix = fallback.audioTapMix
         activePitchAvailability.value = fallback.pitchAvailability
         _currentPlaybackResource.value = fallback.resource
         metadataDurationSeconds = fallback.metadataDurationSeconds

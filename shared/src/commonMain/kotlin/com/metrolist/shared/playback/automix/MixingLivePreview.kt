@@ -59,6 +59,3 @@ interface MixingLivePreview {
     /** Stops and gives up audio focus. */
     fun close()
 }
-
-/** Only where [Automix] is supported. */
-internal expect fun mixingLivePreview(onFocusLost: () -> Unit): MixingLivePreview

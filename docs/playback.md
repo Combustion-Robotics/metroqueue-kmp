@@ -50,6 +50,8 @@ The filtered list uses data from NuclearBlox's SoundProof under [ODbL 1.0](https
 
 A blend uses the ordinary crossfade state with `isMix` set. Both covers shrink into cookies while it plays, and the incoming one grows into place at the end. Title, lyrics, seek bar, media information and listening history follow actual playback, so they change at the handoff.
 
+On iOS the next song sits in its own player during a blend, prepared as for a crossfade. A suggested song joins the queue 75 seconds before the end when Mix runs in every queue, because a blend can start half a minute early and takes time to render. Over CarPlay and AirPlay there is no blend, and the songs change with the ordinary crossfade, or gapless when it is off.
+
 ## Android track transitions
 
 An eligible Mix pair uses the same player's playlist even with ordinary crossfade enabled. The next song starts at zero if no blend is ready. Otherwise Android replaces the outgoing tail with the rendered blend and sets the incoming window's default position to the first unplayed part of that song. The full song remains seekable. Promotion clears the entry point so repeat starts at zero. Switching Mix on during a song applies from the next song that loads, because the playing source has no splice.
