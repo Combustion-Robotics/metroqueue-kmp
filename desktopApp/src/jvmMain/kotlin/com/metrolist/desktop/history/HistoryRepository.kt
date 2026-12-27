@@ -188,7 +188,8 @@ data class HistoryStat(
 )
 
 object HistoryRepository {
-    private val oldFile get() = File(System.getProperty("user.home"), ".metrolist/history.db")
+    // Only Metrolist ever wrote ~/.metrolist, and its history must not be imported here.
+    private val oldFile get() = File(System.getProperty("user.home"), ".metroqueue/history.db")
     private val xdgFile get() = File(XdgUtils.getXdgDataHome(), "metrolist/history.db")
     private val database get() = GlobalContext.get().get<MusicDatabase>()
     private var initialized = false

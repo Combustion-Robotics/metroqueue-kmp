@@ -5,6 +5,7 @@
 
 package com.metrolist.shared.settings
 
+import com.metrolist.shared.AppIdentity
 import com.metrolist.shared.constants.DelegatedSessionDataSyncIdKey
 import com.metrolist.shared.constants.DelegatedSessionIdKey
 import com.metrolist.shared.constants.DiscordPendingAuthSessionKey
@@ -45,7 +46,6 @@ import java.util.concurrent.ExecutionException
 import java.util.concurrent.Executors
 import java.util.concurrent.ScheduledFuture
 import java.util.concurrent.TimeUnit
-import java.util.prefs.Preferences
 import javax.crypto.Cipher
 import javax.crypto.spec.GCMParameterSpec
 import javax.crypto.spec.SecretKeySpec
@@ -55,15 +55,12 @@ private const val APP_DIR_NAME = "metrolist"
 private const val SETTINGS_FILE_NAME = "settings.properties"
 private const val SECRETS_FILE_NAME = "secrets.properties"
 private const val WINDOWS_SECRET_ENTROPY = "MetrolistDesktopSecretsV1"
-private const val MAC_KEYCHAIN_KEY_SERVICE = "com.metrolist.desktop.encryption-key-v1"
+private const val MAC_KEYCHAIN_KEY_SERVICE = "${AppIdentity.DESKTOP_APP_ID}.encryption-key-v1"
 private const val MAC_KEYCHAIN_KEY_ACCOUNT = "desktop-secrets"
-private const val MAC_LEGACY_KEYCHAIN_SERVICE = "com.metrolist.desktop"
+private const val MAC_LEGACY_KEYCHAIN_SERVICE = AppIdentity.DESKTOP_APP_ID
 private const val MAC_SECRET_KEY_BYTES = 32
 private const val MAC_GCM_NONCE_BYTES = 12
 private val MAC_ENCRYPTED_FILE_MAGIC = byteArrayOf(0x4d, 0x4c, 0x53, 0x4b, 0x31)
-private const val LEGACY_PREFERENCES_MIGRATED = "desktopLegacyPreferencesMigrated"
-private const val LEGACY_SECRET_CLEANUP_V2 = "desktopLegacySecretCleanupV2"
-private const val AUTO_CACHE_DEFAULT_MIGRATION = "desktopAutoCacheDefaultEnabledV1"
 
 internal actual fun defaultMinimizeToTrayOnClose(): Boolean = OsUtil.isMac
 
@@ -164,7 +161,6 @@ internal actual fun defaultMultiplatformSettings(): MultiplatformSettings {
 
     if (!secretStore.recoveryPending && canReplaceSettingsFile(settingsFile) && canReplaceSettingsFile(secretsFile)) {
         migratePublicSecrets(publicProperties, secretStore, settingsFile)
-        migrateLegacyPreferences(publicProperties, secretStore, settingsFile)
     }
 
     return DesktopFileSettings(
@@ -443,7 +439,6 @@ internal class DesktopFileSettings(
             secretStore = recovered
             runCatching {
                 migratePublicSecrets(publicProperties, recovered, settingsFile)
-                migrateLegacyPreferences(publicProperties, recovered, settingsFile)
             }.onFailure { System.err.println("Failed to finish desktop credential migration: ${it.javaClass.simpleName}") }
             synchronized(this) {
                 secretValues.clear()
@@ -593,76 +588,6 @@ internal class DesktopFileSettings(
         } else {
             publicProperties.asMutableStringMap()
         }
-}
-
-private fun migrateLegacyPreferences(
-    publicProperties: Properties,
-    secretStore: SecretStore,
-    settingsFile: File,
-) {
-    // Global preferences belong to the installed copy; a portable copy must not import or clear its credentials.
-    if (PortableMode.directory != null) return
-    val root = Preferences.userRoot()
-    val legacyNodes =
-        listOf(
-            root,
-            root.node("/com/metrolist/composeApp/state"),
-            root.node("/com/metrolist/desktop/state"),
-        )
-    val legacySecretAliases =
-        mapOf(
-            "innerTubeCookie" to listOf("innerTubeCookie", "COOKIES"),
-            "visitorData" to listOf("visitorData", "VISITOR_DATA"),
-            "dataSyncId" to listOf("dataSyncId", "DATASYNC_ID"),
-            "innerTubeAuthUser" to listOf("innerTubeAuthUser"),
-            "lastFmSession" to listOf("lastFmSession", "LASTFM_SESSION"),
-            "accountName" to listOf("accountName"),
-            "accountEmail" to listOf("accountEmail"),
-            "accountChannelHandle" to listOf("accountChannelHandle"),
-            "accountThumbnail" to listOf("accountThumbnail", "PFP_URL"),
-        )
-
-    if (!publicProperties.getProperty(LEGACY_SECRET_CLEANUP_V2).toBoolean()) {
-        var migratedSecret = false
-        for ((targetKey, aliases) in legacySecretAliases) {
-            if (!secretStore.hasKey(targetKey)) {
-                val value =
-                    legacyNodes.firstNotNullOfOrNull { node ->
-                        aliases.firstNotNullOfOrNull { alias -> runCatching { node.get(alias, null) }.getOrNull() }
-                    }
-                if (!value.isNullOrEmpty()) {
-                    secretStore.put(targetKey, value)
-                    migratedSecret = true
-                }
-            }
-        }
-        if (migratedSecret) secretStore.flush()
-
-        for (node in legacyNodes) {
-            for (alias in legacySecretAliases.values.flatten()) {
-                val _ = runCatching { node.remove(alias) }
-            }
-            run { node.flush() }
-        }
-        publicProperties.setProperty(LEGACY_SECRET_CLEANUP_V2, true.toString())
-    }
-
-    if (!publicProperties.getProperty(LEGACY_PREFERENCES_MIGRATED).toBoolean()) {
-        val publicKeys = listOf("themeMode", "appLayout", "enableSystemWindowFrame", "enableHapticFeedback")
-        for (key in publicKeys) {
-            if (publicProperties.containsKey(key)) continue
-            val value = legacyNodes.firstNotNullOfOrNull { node -> runCatching { node.get(key, null) }.getOrNull() }
-            if (!value.isNullOrEmpty()) publicProperties.setProperty(key, value)
-        }
-        publicProperties.setProperty(LEGACY_PREFERENCES_MIGRATED, true.toString())
-    }
-
-    if (!publicProperties.getProperty(AUTO_CACHE_DEFAULT_MIGRATION).toBoolean()) {
-        publicProperties.setProperty("songCacheEnabled", true.toString())
-        publicProperties.setProperty(AUTO_CACHE_DEFAULT_MIGRATION, true.toString())
-    }
-
-    atomicStore(settingsFile, publicProperties, "Metrolist desktop settings", deferAccessDenied = true)
 }
 
 internal interface SecretStore {
@@ -883,7 +808,7 @@ internal class LinuxSecretServiceStore(
                                     }.store(output, "Metrolist desktop secrets")
                                 output.toString(StandardCharsets.UTF_8)
                             }
-                        val result = runCommand(listOf(tool, "store", "--label=Metrolist Desktop Secrets") + attributes, payload)
+                        val result = runCommand(listOf(tool, "store", "--label=MetroQueue Desktop Secrets") + attributes, payload)
                         if (result.exit != 0) credentialWarning("Credential keyring save failed exit=${result.exit}")
                         check(result.exit == 0) { "Secret Service write failed (${result.exit})" }
                         operation = "verify"
@@ -1031,7 +956,7 @@ internal class LinuxSecretServiceStore(
         val attributes =
             listOf(
                 "service",
-                "com.metrolist.desktop",
+                AppIdentity.DESKTOP_APP_ID,
                 "schema",
                 "metrolist-settings",
                 "account",

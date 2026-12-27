@@ -1,5 +1,6 @@
 package com.metrolist.desktop.utils
 
+import com.metrolist.shared.AppIdentity
 import java.io.File
 import java.nio.file.Files
 import java.nio.file.LinkOption
@@ -12,7 +13,7 @@ internal fun windowsWebViewDataDirectory(
     userHome: String,
 ): File {
     val baseDirectory = localAppData?.takeIf(String::isNotBlank)?.let(::File) ?: File(userHome, "AppData/Local")
-    return File(baseDirectory, "Metrolist/WebView2")
+    return File(baseDirectory, "${AppIdentity.NAME}/WebView2")
 }
 
 internal fun desktopWebViewDataDirectory(
@@ -27,12 +28,12 @@ internal fun desktopWebViewDataDirectory(
         }
 
         osName.contains("mac", ignoreCase = true) -> {
-            File(userHome, "Library/Application Support/Metrolist/WebView")
+            File(userHome, "Library/Application Support/${AppIdentity.NAME}/WebView")
         }
 
         else -> {
             val xdgDirectory = xdgDataHome?.takeIf(String::isNotBlank)?.let(::File)?.takeIf(File::isAbsolute)
-            File(xdgDirectory ?: File(userHome, ".local/share"), "Metrolist/WebView")
+            File(xdgDirectory ?: File(userHome, ".local/share"), "${AppIdentity.NAME}/WebView")
         }
     }
 
@@ -84,7 +85,7 @@ internal fun prepareAppOwnedDirectory(
         }
     }
     check(Files.isWritable(directoryPath)) {
-        "Metrolist cannot create a writable WebView data directory at ${directory.absolutePath}"
+        "MetroQueue cannot create a writable WebView data directory at ${directory.absolutePath}"
     }
 }
 
