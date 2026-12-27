@@ -68,6 +68,10 @@ import com.metrolist.shared.db.entities.MixingTransitionEntity
 import com.metrolist.shared.db.entities.SongAnalysisEntity
 import com.metrolist.shared.generated.resources.Res
 import com.metrolist.shared.generated.resources.close
+import com.metrolist.shared.generated.resources.mixing_auto_keys_clash
+import com.metrolist.shared.generated.resources.mixing_auto_no_beat
+import com.metrolist.shared.generated.resources.mixing_auto_tempos_apart
+import com.metrolist.shared.generated.resources.mixing_auto_tempos_match
 import com.metrolist.shared.generated.resources.mixing_bpm
 import com.metrolist.shared.generated.resources.mixing_discard
 import com.metrolist.shared.generated.resources.mixing_discard_message
@@ -90,6 +94,7 @@ import com.metrolist.shared.generated.resources.mixing_transition_title
 import com.metrolist.shared.generated.resources.save
 import com.metrolist.shared.model.SongItem
 import com.metrolist.shared.model.previewThumbnailUrl
+import com.metrolist.shared.playback.AutoMixReason
 import com.metrolist.shared.playback.MixingPresets
 import com.metrolist.shared.playback.MixingTransitionChanges
 import com.metrolist.shared.playback.automix.MixPreviewSource
@@ -477,6 +482,7 @@ internal fun TransitionEditorContent(
     }
     val settings: @Composable ColumnScope.() -> Unit = {
         Presets(state)
+        state.autoReason?.takeIf { state.isAuto }?.let { AutoReason(it) }
         TransitionFineTune(state, audio?.matched?.value != false, Modifier.padding(horizontal = 16.dp))
     }
 
@@ -700,6 +706,24 @@ private fun Presets(state: TransitionEditorState) {
             }
         }
     }
+}
+
+@Composable
+private fun AutoReason(reason: AutoMixReason) {
+    Text(
+        text =
+            stringResource(
+                when (reason) {
+                    AutoMixReason.TEMPOS_MATCH -> Res.string.mixing_auto_tempos_match
+                    AutoMixReason.KEYS_CLASH -> Res.string.mixing_auto_keys_clash
+                    AutoMixReason.TEMPOS_APART -> Res.string.mixing_auto_tempos_apart
+                    AutoMixReason.NO_BEAT -> Res.string.mixing_auto_no_beat
+                },
+            ),
+        style = MaterialTheme.typography.bodyMedium,
+        color = MaterialTheme.colorScheme.onSurfaceVariant,
+        modifier = Modifier.padding(horizontal = 16.dp),
+    )
 }
 
 @Composable
