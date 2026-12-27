@@ -27,6 +27,7 @@ import com.metrolist.shared.backup.BackupManifest
 import com.metrolist.shared.backup.BackupPlatform
 import com.metrolist.shared.backup.LEGACY_SETTINGS_ENTRY
 import com.metrolist.shared.backup.METROQUEUE_TRANSITIONS_ENTRY
+import com.metrolist.shared.backup.METROQUEUE_VIBES_ENTRY
 import com.metrolist.shared.backup.checkpointBackupDatabase
 import com.metrolist.shared.backup.copyLegacyBackupTables
 import com.metrolist.shared.backup.copyLimited
@@ -39,6 +40,7 @@ import com.metrolist.shared.backup.requireBackupSize
 import com.metrolist.shared.backup.requireSupportedFormat
 import com.metrolist.shared.backup.verifyRestoredDatabaseOpens
 import com.metrolist.shared.backup.withLegacyArtistNameAliases
+import com.metrolist.shared.backup.withMetroQueueVibes
 import com.metrolist.shared.db.DATABASE_VERSION
 import com.metrolist.shared.db.MusicDatabase
 import com.metrolist.shared.db.getDatabaseBuilder
@@ -262,6 +264,7 @@ class BackupRestoreManager(
 
                     var aliasJson: String? = null
                     var transitionsJson: String? = null
+                    var vibesJson: String? = null
                     var foundDb = false
                     var foundSettings = false
                     var foundLegacySettings = false
@@ -315,6 +318,13 @@ class BackupRestoreManager(
                                         transitionsJson = bytes.decodeToString()
                                     }
 
+                                    METROQUEUE_VIBES_ENTRY -> {
+                                        check(vibesJson == null) { "Backup contains duplicate vibes" }
+                                        val bytes = zip.readLimited(BackupArchiveLimits.SETTINGS_BYTES)
+                                        extractedBytes += bytes.size
+                                        vibesJson = bytes.decodeToString()
+                                    }
+
                                     BACKUP_MANIFEST_ENTRY -> {
                                         check(manifest == null) { "Backup contains duplicate manifests" }
                                         val bytes = zip.readLimited(BackupArchiveLimits.MANIFEST_BYTES)
@@ -366,6 +376,7 @@ class BackupRestoreManager(
                         }
 
                     aliasJson?.let { restoredSettings = restoredSettings.withLegacyArtistNameAliases(it) }
+                    vibesJson?.let { restoredSettings = restoredSettings.withMetroQueueVibes(it) }
 
                     if (foundDb) {
                         restoreStage = RestoreStage.VALIDATING_DATABASE

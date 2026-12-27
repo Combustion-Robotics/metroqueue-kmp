@@ -35,6 +35,8 @@ import com.metrolist.shared.model.isUploadedType
 import com.metrolist.shared.model.isVideoType
 import com.metrolist.shared.model.parseMusicVideoType
 import com.metrolist.shared.state.SongLikeState
+import com.metrolist.shared.vibe.CustomVibes
+import com.metrolist.shared.vibe.Vibe
 import kotlinx.coroutines.flow.first
 import kotlinx.datetime.LocalDateTime
 import kotlinx.datetime.TimeZone
@@ -139,6 +141,7 @@ data class ForeignLibrary(
     val albums: List<ForeignBookmark>,
     val profileId: String? = null,
     val transitions: List<MixingTransitionEntity> = emptyList(),
+    val vibes: List<Vibe> = emptyList(),
 )
 
 data class ForeignImportSummary(
@@ -924,6 +927,7 @@ suspend fun MusicDatabase.importForeignLibrary(
         }
         dao.mergeMetroQueueTransitions(library.transitions)
     }
+    if (library.vibes.isNotEmpty()) CustomVibes.merge(library.vibes)
     if (newLikes.isNotEmpty()) onNewLikes(newLikes.sortedByDescending { it.first }.map { it.second })
     return ForeignImportSummary(
         family = library.family,
