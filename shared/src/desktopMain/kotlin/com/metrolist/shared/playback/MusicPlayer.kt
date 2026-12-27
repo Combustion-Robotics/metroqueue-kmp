@@ -1670,9 +1670,10 @@ class MusicPlayer(
     private fun outputGain(
         normalization: Float,
         transition: Float,
+        volume: Float = currentVolume,
     ): Float =
         playbackOutputGain(
-            currentVolume,
+            volume,
             sleepTimerGain,
             transition,
             normalization.coerceAtMost(1f),
@@ -1691,12 +1692,22 @@ class MusicPlayer(
         }
         audioPlayer.setNormalizationGain(currentGain)
         nextPlayer?.setNormalizationGain(nextGain)
-        audioPlayer.setVolume(outputGain(currentGain, transitionGain))
-        nextPlayer?.setVolume(outputGain(nextGain, nextTransitionGain))
+        audioPlayer.setVolume(
+            outputGain(currentGain, transitionGain),
+            mirrorGain = outputGain(currentGain, transitionGain, volume = 1f),
+        )
+        nextPlayer?.setVolume(
+            outputGain(nextGain, nextTransitionGain),
+            mirrorGain = outputGain(nextGain, nextTransitionGain, volume = 1f),
+        )
         fadingOut?.let { tail ->
             val gain = tail.resource.normalizationGain()
             tail.player.setNormalizationGain(gain)
-            tail.player.setVolume(outputGain(gain, tail.gain), endOfFade = tail.gain == 0f)
+            tail.player.setVolume(
+                outputGain(gain, tail.gain),
+                endOfFade = tail.gain == 0f,
+                mirrorGain = outputGain(gain, tail.gain, volume = 1f),
+            )
         }
     }
 

@@ -8,6 +8,7 @@ package com.metrolist.shared.settings
 import com.metrolist.shared.constants.DelegatedSessionDataSyncIdKey
 import com.metrolist.shared.constants.DelegatedSessionIdKey
 import com.metrolist.shared.constants.DiscordPendingAuthSessionKey
+import com.metrolist.shared.constants.DiscordVoiceBotTokenKey
 import com.metrolist.shared.constants.LyricsOpenRouterOAuthKey
 import com.metrolist.shared.constants.LyricsOpenRouterOAuthSessionKey
 import com.metrolist.shared.constants.RemoteApiClientsKey
@@ -94,6 +95,7 @@ private val secretKeys =
         "accountThumbnail",
         "discordAccessToken",
         "discordRefreshToken",
+        DiscordVoiceBotTokenKey,
         "listenTogetherDesktopSession",
         "deviceConnectPairedDevices",
         SendspinCredentialsKey,

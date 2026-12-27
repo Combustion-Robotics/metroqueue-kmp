@@ -127,6 +127,19 @@
     public static ** valueOf(java.lang.String);
 }
 
+# The Discord voice bot. The native code of libdave calls back into Java, and JDA finds its listener methods by name.
+-keep class com.metrolist.desktop.discordbot.NamedMlsFailureCallback { *; }
+-keep class moe.kyokobot.libdave.** { *; }
+-keep class net.dv8tion.jda.api.hooks.ListenerAdapter { *; }
+-keepclassmembers enum com.fasterxml.jackson.** {
+    public static **[] values();
+    public static ** valueOf(java.lang.String);
+}
+-keepclassmembers enum net.dv8tion.jda.** {
+    public static **[] values();
+    public static ** valueOf(java.lang.String);
+}
+
 # Compose internals used by the custom window hit-test bridge and Tao scene host.
 -keep class androidx.compose.ui.node.HitTestResult { *; }
 -keep class androidx.compose.ui.node.PointerInputModifierNode { *; }
@@ -170,6 +183,14 @@
 -dontwarn com.charleskorn.kaml.**
 -dontwarn org.jetbrains.compose.devtools.**
 -dontwarn org.jetbrains.compose.reload.**
+# JDA and Tink reach these only in code that the Discord voice bot does not use.
+-dontwarn com.google.crypto.tink.**
+-dontwarn com.google.errorprone.annotations.**
+-dontwarn club.minnced.opus.util.**
+-dontwarn io.netty.buffer.**
+-dontwarn java.lang.invoke.MethodHandle
+-dontwarn org.codehaus.mojo.animal_sniffer.**
+-dontwarn tomp2p.opuswrapper.**
 # BeatWeave's own ONNX backend stays unused; Mix runs MixBeatModel instead.
 -dontwarn ai.onnxruntime.**
 

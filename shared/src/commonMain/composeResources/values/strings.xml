@@ -6290,6 +6290,59 @@
     <string name="diagnostics_unavailable" translatable="false">unavailable</string>
     <string name="diagnostics_android" translatable="false">Android</string>
     <string name="linux_audio_legacy_fallback">Metrolist uses PipeWire for audio on Linux. PipeWire is unavailable, so playback is using the legacy audio output. PulseAudio users can keep listening or switch to PipeWire.</string>
+    <!-- Discord voice bot (desktop) -->
+    <!-- Translators: Heading of the settings page for a Discord bot that plays the app's music in voice channels. -->
+    <string name="discord_voice_bot_title">Discord voice bot</string>
+    <!-- Translators: Supporting text beneath the Discord voice bot page in the integration settings. -->
+    <string name="settings_discord_voice_bot_overview">Play your music in a Discord voice channel</string>
+    <!-- Translators: Switch that turns the Discord voice bot on. -->
+    <string name="discord_voice_bot_enable">Enable voice bot</string>
+    <string name="discord_voice_bot_summary">Your own Discord bot joins a voice channel and plays whatever plays in Metrolist, including Mix transitions and the equalizer. Your volume on this device does not change it.</string>
+    <!-- Translators: Label above the current connection state of the Discord voice bot. -->
+    <string name="discord_voice_bot_status">Status</string>
+    <string name="discord_voice_bot_status_off">Off</string>
+    <string name="discord_voice_bot_status_no_token">Add a bot token to connect</string>
+    <string name="discord_voice_bot_status_connecting">Connecting…</string>
+    <!-- Translators: %1$s is the name of the Discord bot. -->
+    <string name="discord_voice_bot_status_online">Online as %1$s</string>
+    <string name="discord_voice_bot_status_token_rejected">Discord rejected the bot token. Reset it in the developer portal and enter the new one.</string>
+    <string name="discord_voice_bot_status_voice_unavailable">Discord voice encryption is not available on this computer.</string>
+    <!-- Translators: Secret key that signs a bot in to Discord. -->
+    <string name="discord_voice_bot_token">Bot token</string>
+    <string name="discord_voice_bot_token_invalid">This is not a bot token. Copy it from the Bot page of your application.</string>
+    <!-- Translators: Action that opens the Discord page for adding the bot to a server. -->
+    <string name="discord_voice_bot_invite">Add bot to a server</string>
+    <string name="discord_voice_bot_invite_summary">Choose the server in your browser</string>
+    <!-- Translators: Heading above the Discord voice channels that the bot is in. -->
+    <string name="discord_voice_bot_channels">Voice channels</string>
+    <!-- Translators: Heading above the setup steps of the Discord voice bot. -->
+    <string name="discord_voice_bot_setup">Setup</string>
+    <string name="discord_voice_bot_setup_title">Create your bot</string>
+    <!-- Translators: Bot, Reset Token and /join are names in Discord. Use the names that Discord shows in your language, but keep /join. -->
+    <string name="discord_voice_bot_setup_steps">1. Create an application in the Discord developer portal.\n2. Open its Bot page, choose Reset Token and enter the token here.\n3. Add the bot to your server.\n4. Join a voice channel and send /join.</string>
+    <string name="discord_voice_bot_open_portal">Open Discord developer portal</string>
+    <!-- Translators: Keep the commands /join, /leave and /np unchanged. -->
+    <string name="discord_voice_bot_footer">Anyone in the server can use /join, /leave and /np. Only you control playback. The bot is silent while music plays on a cast device.</string>
+    <!-- Translators: Description of the /join command, shown in Discord. At most 100 characters. -->
+    <string name="discord_voice_bot_command_join">Join your voice channel and play what Metrolist is playing</string>
+    <!-- Translators: Description of the /leave command, shown in Discord. At most 100 characters. -->
+    <string name="discord_voice_bot_command_leave">Leave the voice channel</string>
+    <!-- Translators: Description of the /np command, shown in Discord. At most 100 characters. -->
+    <string name="discord_voice_bot_command_now_playing">Show the song that is playing</string>
+    <!-- Translators: Reply in Discord. %1$s is a voice channel. -->
+    <string name="discord_voice_bot_joined">Joined %1$s. I play whatever Metrolist is playing.</string>
+    <!-- Translators: Reply in Discord. %1$s is a voice channel. -->
+    <string name="discord_voice_bot_join_failed">Could not join %1$s. Check that I may connect and speak there.</string>
+    <!-- Translators: Reply in Discord. Keep /join unchanged. -->
+    <string name="discord_voice_bot_join_voice_first">Join a voice channel first, then use /join.</string>
+    <!-- Translators: Reply in Discord. -->
+    <string name="discord_voice_bot_left">Left the voice channel.</string>
+    <!-- Translators: Reply in Discord. -->
+    <string name="discord_voice_bot_not_in_channel">I am not in a voice channel here.</string>
+    <!-- Translators: Reply in Discord. -->
+    <string name="discord_voice_bot_nothing_playing">Nothing is playing in Metrolist.</string>
+    <!-- Translators: Reply in Discord. %1$s is a list of artists. -->
+    <string name="discord_voice_bot_paused">%1$s (paused)</string>
     <!-- Remote API (HTTP endpoints for scripts, with an optional MCP adapter for AI assistants) -->
     <string name="remote_api_title">Remote API</string>
     <string name="settings_remote_api_overview">Let scripts and AI assistants manage playlists and playback</string>

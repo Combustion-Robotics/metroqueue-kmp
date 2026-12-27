@@ -139,6 +139,8 @@ internal fun SettingsTextDialog(
                     state = textFieldState,
                     modifier = Modifier.fillMaxWidth(),
                     placeholder = item.textPlaceholder?.let { placeholder -> ({ Text(placeholder) }) },
+                    isError = error != null,
+                    supportingText = error?.let { message -> ({ Text(message) }) },
                     textObfuscationMode = if (secretVisible) TextObfuscationMode.Visible else TextObfuscationMode.Hidden,
                     trailingIcon = {
                         IconButton(onClick = { secretVisible = !secretVisible }, shapes = IconButtonDefaults.shapes()) {
