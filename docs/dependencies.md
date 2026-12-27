@@ -46,7 +46,7 @@ The current Cast sender accepts self-signed TLS certificates on the selected LAN
 
 ## Discord Rich Presence
 
-Metrolist implements OAuth2 with PKCE and Gateway v10 in shared Kotlin. The [Social SDK 1.11.25943 release notes](https://discord.com/developers/docs/social-sdk/release_notes.html) and [activity definitions](https://discord.com/developers/docs/social-sdk/classdiscordpp_1_1Activity.html) describe the reference client. Metrolist ships no native Discord library. Check the [Gateway activity fields](https://docs.discord.com/developers/events/gateway-events#activity-object) when updating the Kotlin payload.
+Metrolist implements OAuth2 with PKCE and Gateway v10 in shared Kotlin. The [Social SDK 1.11.25943 release notes](https://discord.com/developers/docs/social-sdk/release_notes.html) and [activity definitions](https://discord.com/developers/docs/social-sdk/classdiscordpp_1_1Activity.html) describe the reference client. Rich Presence uses no native Discord library; the [Discord voice bot](discord-voice-bot.md) is separate and does. Check the [Gateway activity fields](https://docs.discord.com/developers/events/gateway-events#activity-object) when updating the Kotlin payload.
 
 Discord documents `openid` and `sdk.social_layer_presence` as [Social SDK scopes](https://docs.discord.com/developers/discord-social-sdk/core-concepts/oauth2-scopes). Its public documentation does not confirm that a custom client can use the resulting bearer token directly on the Gateway or the `external-assets` endpoint. Account enforcement risk remains unresolved.
 

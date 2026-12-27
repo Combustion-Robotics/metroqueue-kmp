@@ -103,6 +103,8 @@ import com.metrolist.shared.constants.DevtoolsUnlockedKey
 import com.metrolist.shared.constants.DisableAnimatedArtworkOnMobileDataKey
 import com.metrolist.shared.constants.DiscordAlbumTemplateKey
 import com.metrolist.shared.constants.DiscordPendingAuthSessionKey
+import com.metrolist.shared.constants.DiscordVoiceBotEnabledKey
+import com.metrolist.shared.constants.DiscordVoiceBotTokenKey
 import com.metrolist.shared.constants.DownloadQueueJsonKey
 import com.metrolist.shared.constants.DownloadedCollectionSortDirectionKey
 import com.metrolist.shared.constants.DownloadedCollectionSortKey
@@ -942,6 +944,9 @@ class Settings(
     var deviceConnectServerPort by preference(DeviceConnectServerPortKey, 0)
     var sendspinCredentials by preference(SendspinCredentialsKey, "")
 
+    var discordVoiceBotEnabled by preference(DiscordVoiceBotEnabledKey, false)
+    var discordVoiceBotToken by preference(DiscordVoiceBotTokenKey, "")
+
     var remoteApiEnabled by preference(RemoteApiEnabledKey, false)
     var remoteApiMcpEnabled by preference(RemoteApiMcpEnabledKey, false)
     var remoteApiAllowNetwork by preference(RemoteApiAllowNetworkKey, false)
@@ -1655,6 +1660,7 @@ class Settings(
                     "spotifySession",
                     LyricsOpenRouterOAuthSessionKey,
                     DiscordPendingAuthSessionKey,
+                    DiscordVoiceBotTokenKey,
                 )
         private val nonPortableKeys =
             secureSettingsKeys +
@@ -1688,6 +1694,7 @@ class Settings(
                     IosCustomFontRevisionKey,
                     "deviceConnectEnabled",
                     DeviceConnectExperimentalEnabledKey,
+                    DiscordVoiceBotEnabledKey,
                     RemoteApiEnabledKey,
                     RemoteApiMcpEnabledKey,
                     RemoteApiAllowNetworkKey,

@@ -1,0 +1,151 @@
+{
+  "resources": [
+    {
+      "glob": "natives/*/*dave-jvm.*"
+    }
+  ],
+  "reflection": [
+    {
+      "type": "net.dv8tion.jda.api.entities.Guild[]"
+    },
+    {
+      "type": "net.dv8tion.jda.api.entities.Member[]"
+    },
+    {
+      "type": "net.dv8tion.jda.api.entities.Role[]"
+    },
+    {
+      "type": "net.dv8tion.jda.api.entities.ScheduledEvent[]"
+    },
+    {
+      "type": "net.dv8tion.jda.api.entities.SoundboardSound[]"
+    },
+    {
+      "type": "net.dv8tion.jda.api.entities.User[]"
+    },
+    {
+      "type": "net.dv8tion.jda.api.entities.channel.Channel[]"
+    },
+    {
+      "type": "net.dv8tion.jda.api.entities.channel.forums.ForumTag[]"
+    },
+    {
+      "type": "net.dv8tion.jda.api.entities.channel.middleman.GuildChannel[]"
+    },
+    {
+      "type": "net.dv8tion.jda.api.entities.emoji.RichCustomEmoji[]"
+    },
+    {
+      "type": "net.dv8tion.jda.api.entities.sticker.GuildSticker[]"
+    },
+    {
+      "type": "net.dv8tion.jda.api.managers.AudioManager[]"
+    },
+    {
+      "type": "net.dv8tion.jda.internal.entities.GuildVoiceStateImpl[]"
+    },
+    {
+      "type": "net.dv8tion.jda.api.hooks.ListenerAdapter",
+      "allDeclaredMethods": true
+    },
+    {
+      "type": "com.fasterxml.jackson.databind.AbstractTypeResolver[]"
+    },
+    {
+      "type": "com.fasterxml.jackson.databind.ext.Java7SupportImpl",
+      "methods": [
+        {
+          "name": "<init>",
+          "parameterTypes": []
+        }
+      ]
+    },
+    {
+      "type": "java.lang.Class",
+      "methods": [
+        {
+          "name": "isRecord",
+          "parameterTypes": []
+        }
+      ]
+    },
+    {
+      "type": "javax.net.ssl.SNIHostName",
+      "methods": [
+        {
+          "name": "<init>",
+          "parameterTypes": [
+            "java.lang.String"
+          ]
+        }
+      ]
+    },
+    {
+      "type": "javax.net.ssl.SSLParameters",
+      "methods": [
+        {
+          "name": "setServerNames",
+          "parameterTypes": [
+            "java.util.List"
+          ]
+        }
+      ]
+    },
+    {
+      "type": "java.lang.IllegalArgumentException",
+      "jniAccessible": true
+    },
+    {
+      "type": "java.lang.Integer",
+      "jniAccessible": true,
+      "methods": [
+        {
+          "name": "valueOf",
+          "parameterTypes": [
+            "int"
+          ]
+        }
+      ]
+    },
+    {
+      "type": "java.nio.Buffer",
+      "jniAccessible": true,
+      "methods": [
+        {
+          "name": "limit",
+          "parameterTypes": []
+        },
+        {
+          "name": "position",
+          "parameterTypes": []
+        }
+      ]
+    },
+    {
+      "type": "moe.kyokobot.libdave.RosterMap",
+      "jniAccessible": true,
+      "methods": [
+        {
+          "name": "<init>",
+          "parameterTypes": [
+            "long[]",
+            "byte[][]"
+          ]
+        }
+      ]
+    },
+    {
+      "type": "com.metrolist.desktop.discordbot.NamedMlsFailureCallback",
+      "jniAccessible": true,
+      "methods": [
+        {
+          "name": "onFailure",
+          "parameterTypes": [
+            "java.lang.String",
+            "java.lang.String"
+          ]
+        }
+      ]
+    }
+  ]
+}

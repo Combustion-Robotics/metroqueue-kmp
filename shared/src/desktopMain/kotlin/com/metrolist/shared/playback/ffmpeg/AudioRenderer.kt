@@ -89,6 +89,10 @@ class AudioRenderer internal constructor(
     private var appliedVolume = 1.0f
     private val volumeSmoothing = 1f - exp(-1.0 / (0.01 * sampleRate)).toFloat()
 
+    // Gain for PlaybackMirror, which leaves out the user's volume. Null keeps this output out of the mirror.
+    private var mirrorGain: Float? = null
+    private var appliedMirrorGain = 1f
+
     @Volatile
     private var endingFade = false
 
@@ -607,6 +611,40 @@ class AudioRenderer internal constructor(
             pendingOutputBaseFrame = writtenFrameCount
         }
         pendingOutputChunks.addLast(data.copyOfRange(offset, offset + length))
+        mirrorOutput(data, offset, length)
+    }
+
+    private fun mirrorOutput(
+        data: ByteArray,
+        offset: Int,
+        length: Int,
+    ) {
+        val target = mirrorGain ?: return
+        if (!PlaybackMirror.isActive) {
+            appliedMirrorGain = target
+            return
+        }
+        val boost = normalizationGain
+        // As in applyVolume, the splice already includes the track gain.
+        val normalized = writtenFrameCount in normalizedFrom..<normalizedUntil
+        val outputBoost = if (normalized) 1f else boost
+        val scale = if (normalized && boost < 1f) 1f / boost else 1f
+        val frameSize = audioFormat.frameSize
+        val result = ByteArray(length)
+        for (i in 0 until length - 1 step 2) {
+            if (i % frameSize == 0 && appliedMirrorGain != target) {
+                appliedMirrorGain += (target - appliedMirrorGain) * volumeSmoothing
+                if (abs(target - appliedMirrorGain) < 0.0001f) appliedMirrorGain = target
+            }
+            val sample = ((data[offset + i + 1].toInt() shl 8) or (data[offset + i].toInt() and 0xFF)).toShort()
+            val scaled =
+                (normalizationBoostPcm16(sample, outputBoost) * appliedMirrorGain * scale)
+                    .toInt()
+                    .coerceIn(Short.MIN_VALUE.toInt(), Short.MAX_VALUE.toInt())
+            result[i] = scaled.toByte()
+            result[i + 1] = (scaled shr 8).toByte()
+        }
+        PlaybackMirror.write(this, outputFormat, result)
     }
 
     private fun discardPlayedOutputLocked(hwFrame: Long? = null) {
@@ -1046,6 +1084,7 @@ class AudioRenderer internal constructor(
                 tempoProcessor = null
                 equalizer.reset()
                 silenceSkipper.reset()
+                PlaybackMirror.clear(this)
                 line
             }
         synchronized(lineControlLock) {
@@ -1258,13 +1297,18 @@ class AudioRenderer internal constructor(
     fun setVolume(
         volume: Float,
         endOfFade: Boolean = false,
+        mirrorGain: Float? = null,
     ) {
         val clampedVol = volume.coerceIn(0.0f, 1.0f)
         synchronized(safeLock) {
             if (closed) return
             this.volume = clampedVol
+            this.mirrorGain = mirrorGain
             // Start a stream at its first requested gain instead of ramping from full volume.
-            if (writtenFrameCount == 0L) appliedVolume = clampedVol
+            if (writtenFrameCount == 0L) {
+                appliedVolume = clampedVol
+                appliedMirrorGain = mirrorGain ?: 1f
+            }
             if (endOfFade) endingFade = true
         }
     }
@@ -1341,6 +1385,7 @@ class AudioRenderer internal constructor(
                 tempoProcessor?.close()
                 tempoProcessor = null
                 publishClockSnapshotLocked(clockSnapshot.positionMs)
+                PlaybackMirror.clear(this)
                 line
             }
         synchronized(lineControlLock) {
