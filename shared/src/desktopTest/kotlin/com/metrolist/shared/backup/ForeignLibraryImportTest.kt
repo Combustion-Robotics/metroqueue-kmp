@@ -18,6 +18,8 @@ import com.metrolist.shared.settings.PortableSettings
 import com.metrolist.shared.settings.SettingType
 import com.metrolist.shared.settings.Settings
 import com.metrolist.shared.state.SongLikeState
+import com.metrolist.shared.vibe.CustomVibes
+import com.metrolist.shared.vibe.Particle
 import com.russhwolf.settings.MapSettings
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.runBlocking
@@ -790,7 +792,7 @@ class ForeignLibraryImportTest {
     }
 
     @Test
-    fun metroQueueTransitionsMergeAroundNewerEdits() =
+    fun metroQueueTransitionsAndVibesMergeAroundNewerEdits() =
         runBlocking {
             val source =
                 sourceDatabase(
@@ -807,10 +809,17 @@ class ForeignLibraryImportTest {
                 "incoming":{"filter":[{"t":0.0,"v":0.0},{"t":0.5,"v":0.5},{"t":1.0,"v":1.0}]}}},
                 {"fromId":"bbbbbbbbbbb","toId":"aaaaaaaaaaa","updatedAt":5}]}
                 """.trimIndent()
+            val vibes =
+                """
+                [{"id":"custom_1","name":"Rain","scene":{"sky":"Night","particles":["Rain"]},"music":{"seed":"rain"},"updatedAt":5},
+                {"id":"custom_2","name":"Plain","scene":{},"music":{"localPlaylistId":"LPshared01"}}]
+                """.trimIndent()
             val archive = ByteArrayOutputStream()
             ZipOutputStream(archive).use { zip ->
                 zip.putNextEntry(ZipEntry(METROQUEUE_TRANSITIONS_ENTRY))
                 zip.write(transitions.encodeToByteArray())
+                zip.putNextEntry(ZipEntry(METROQUEUE_VIBES_ENTRY))
+                zip.write(vibes.encodeToByteArray())
                 zip.putNextEntry(ZipEntry(BACKUP_DATABASE_ENTRY))
                 zip.write(source.readBytes())
             }
@@ -842,8 +851,17 @@ class ForeignLibraryImportTest {
                 // Its end is unknown without the outgoing song.
                 assertNull(dao.mixingTransition(ANY_QUEUE_MIX, "bbbbbbbbbbb", "aaaaaaaaaaa"))
 
+                assertEquals(listOf("Rain", "Plain"), Settings.shared.customVibes.map { it.name })
+                assertEquals(
+                    setOf(Particle.Rain),
+                    Settings.shared.customVibes[0]
+                        .scene.particles,
+                )
+
                 dao.upsert(cut.copy(outgoingStartMs = 80_000, updatedAt = 6))
+                CustomVibes.save(Settings.shared.customVibes[0].copy(name = "Renamed here"))
                 merge()
+                assertEquals(listOf("Renamed here", "Plain"), Settings.shared.customVibes.map { it.name })
                 assertEquals(80_000, dao.mixingTransition(ANY_QUEUE_MIX, "aaaaaaaaaaa", "bbbbbbbbbbb")?.outgoingStartMs)
             }
         }

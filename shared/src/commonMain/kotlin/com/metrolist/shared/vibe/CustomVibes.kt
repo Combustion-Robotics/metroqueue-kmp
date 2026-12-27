@@ -30,6 +30,16 @@ object CustomVibes {
 
     fun delete(id: String) = store(Settings.shared.customVibes.filterNot { it.id == id })
 
+    /** Adds [imported] vibes. One that was changed here since stays as it is. */
+    fun merge(imported: List<Vibe>) {
+        val merged = Settings.shared.customVibes.associateByTo(linkedMapOf()) { it.id }
+        imported.forEach { vibe ->
+            val stored = merged[vibe.id]
+            if (stored == null || stored.updatedAt < vibe.updatedAt) merged[vibe.id] = vibe
+        }
+        store(merged.values.toList())
+    }
+
     /** Skips single vibes that cannot be read, so one bad entry does not hide the others. */
     fun decode(text: String): List<Vibe> =
         runCatching { json.decodeFromString<JsonArray>(text) }
@@ -39,7 +49,9 @@ object CustomVibes {
             .filter { isCustom(it.id) }
             .distinctBy { it.id }
 
+    fun encode(vibes: List<Vibe>): String = json.encodeToString(vibes)
+
     private fun store(vibes: List<Vibe>) {
-        Settings.shared.customVibesJson = json.encodeToString(vibes)
+        Settings.shared.customVibesJson = encode(vibes)
     }
 }

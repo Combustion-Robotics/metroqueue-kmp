@@ -49,6 +49,7 @@ suspend fun MusicDatabase.importForeignBackup(
             library
                 .withMetrolistLikes(settings)
                 .withMetroQueueTransitions(metadata[METROQUEUE_TRANSITIONS_ENTRY])
+                .withMetroQueueVibes(metadata[METROQUEUE_VIBES_ENTRY])
                 .withPrismArchive(importStaging.directory),
         )
     } finally {
