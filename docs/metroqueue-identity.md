@@ -29,7 +29,15 @@ These names are contracts with other software. Changing one breaks the feature i
 - User agents that lyrics providers allow by name.
 - `com.metrolist` Kotlin packages, credits and license notices.
 
-Upstream's package recipes in `aur`, `flatpak` and `packaging` still describe Metrolist and are not used here. Release files and executables also still carry the name Metrolist.
+Upstream's package recipes in `aur`, `flatpak` and `packaging` still describe Metrolist and are not used here. Desktop and iOS release files and executables also still carry the name Metrolist.
+
+## Releases
+
+Dispatch `metroqueue-release.yml` on `main`. It builds the signed Android APK, uploads it as `MetroQueue.apk` to a draft and publishes the draft as `v<appVersion>`. Before each release, raise `appVersion` and `versionCode` and write the notes in `docs/metroqueue-releases/<appVersion>.md`. The in-app updater compares version numbers, so a release with the same `appVersion` is not offered. It reads releases without signing in to GitHub, so it finds nothing while the repository is private.
+
+Signing needs four repository secrets: `KEYSTORE` (the keystore file in base64), `KEYSTORE_PASSWORD`, `KEY_ALIAS` and `KEY_PASSWORD`. Every later release must use the same key, or Android refuses to update the app. Use the older MetroQueue app's key to keep the option of replacing that app.
+
+Last.fm falls back to `lastfm.properties`. Lyprio lyrics need a key from its operator and are off without the `LYPRIO_*` secrets. Upstream's `release.yml` and `nightly.yml` do not run in this repository. There is no desktop or iOS release yet: Metrolist's Windows installer comes from a separate project that installs Metrolist itself.
 
 ## Upstream merges
 

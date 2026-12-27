@@ -142,7 +142,8 @@ jobs:
             test -n "$SENTRY_DSN" || { echo "SENTRY_DSN is required when Sentry upload is enabled" >&2; exit 1; }
           fi
           # FOSS reads Last.fm constants from lastfm.properties for reproducible builds.
-          if [[ "$BUILD_VARIANT" == "release" ]]; then
+          # Forks without these secrets use lastfm.properties and build without Lyprio lyrics.
+          if [[ "$BUILD_VARIANT" == "release" && "$GITHUB_REPOSITORY" == "MetrolistGroup/Metrolist" ]]; then
             test -n "$LASTFM_API_KEY" || { echo "LASTFM_API_KEY is required for release builds" >&2; exit 1; }
             test -n "$LASTFM_SECRET" || { echo "LASTFM_SECRET is required for release builds" >&2; exit 1; }
             test -n "$LYPRIO_BASE_URL" || { echo "LYPRIO_BASE_URL is required for release builds" >&2; exit 1; }
