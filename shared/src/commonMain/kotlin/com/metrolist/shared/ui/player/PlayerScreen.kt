@@ -248,6 +248,7 @@ import com.metrolist.shared.ui.components.hasPreviousTrack
 import com.metrolist.shared.ui.components.images.AsyncImage
 import com.metrolist.shared.ui.components.isLightPlayerAppTheme
 import com.metrolist.shared.ui.components.lyrics.LocalCompactPlayerLyrics
+import com.metrolist.shared.ui.components.lyrics.LyricsBeatBackground
 import com.metrolist.shared.ui.components.lyrics.LyricsContrastScrim
 import com.metrolist.shared.ui.components.lyrics.LyricsOffsetEditor
 import com.metrolist.shared.ui.components.nextArtworkUrl
@@ -1914,6 +1915,18 @@ fun PlayerScreen(
                                     artworkCrossfade = artworkCrossfade,
                                 )
                             }
+                            LyricsBeatBackground(
+                                visible = uiState.isLyricsVisible,
+                                playerBackground = playerBackground,
+                                artworkColors = gradientColors,
+                                songId = uiState.currentSong?.id,
+                                positionFlow = viewModel.currentPosition,
+                                positionReader = viewModel::currentPositionMs,
+                                playbackSpeed = viewModel.playbackSpeed.collectWhilePlayerActive().value,
+                                isPlaying = contentActive && isPlaying,
+                                isCasting = castState.isConnected,
+                                lyricsRetimed = uiState.mvLyricsRetimed,
+                            )
                             if (playerBackground != PlayerBackgroundStyle.SOLID) {
                                 val hasArtwork =
                                     playerBackground == PlayerBackgroundStyle.BLURRED_ARTWORK ||

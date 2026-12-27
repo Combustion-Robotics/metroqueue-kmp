@@ -132,9 +132,11 @@ import com.metrolist.shared.ui.components.lyrics.words.LyricsAnimationStyle
 import com.metrolist.shared.ui.components.lyrics.words.withLyricsMotion
 import com.metrolist.shared.ui.icons.MetrolistIcons
 import com.metrolist.shared.ui.navigation.NavigationBackHandler
+import com.metrolist.shared.ui.theme.rememberReducedMotion
 import com.metrolist.shared.ui.utils.DragScrollableColumn
 import com.metrolist.shared.ui.utils.artworkVerticalProgressiveBlur
 import com.metrolist.shared.ui.utils.fadingEdge
+import com.metrolist.shared.ui.utils.rememberPowerSaveMode
 import com.metrolist.shared.ui.utils.supportsNativeBlur
 import com.metrolist.shared.utils.isDesktop
 import kotlinx.coroutines.CancellationException
@@ -420,6 +422,9 @@ fun LyricsView(
         }
 
     val clockEnabled = isVisible && lyrics.isNotEmpty() && isLrcSynced
+    val breathes = Settings.shared.lyricsBeatEffects && !rememberReducedMotion() && !rememberPowerSaveMode()
+    // A music video runs on its own clock, so the song's beats don't fit it.
+    val songBeats = rememberSongBeats(currentSongKey.takeIf { breathes && isLrcSynced && !lyricsRetimed })
     val viewPosition =
         rememberLyricsViewPosition(
             lyrics = lyrics,
@@ -1461,6 +1466,12 @@ fun LyricsView(
                                                         Modifier
                                                             .fillMaxWidth()
                                                             .wrapContentWidth(Alignment.CenterHorizontally),
+                                                    breath =
+                                                        if (breathes) {
+                                                            { songBeats.breathAt(gapPositionState.value - effectiveOffsetMs) }
+                                                        } else {
+                                                            null
+                                                        },
                                                 )
                                             }
 

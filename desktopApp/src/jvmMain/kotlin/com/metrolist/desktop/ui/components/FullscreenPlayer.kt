@@ -234,6 +234,12 @@ fun FullscreenPlayerView(
                     seedColor = seedColor,
                 )
             }
+            if (!stackedArtwork) {
+                DesktopLyricsBeatBackground(
+                    visible = UiState.showLyricsDrawer && !UiState.videoFullscreenObscuresPlayer,
+                    seedColor = seedColor,
+                )
+            }
             if (!isSolid && !stackedArtwork) {
                 val hasArtwork =
                     playerBackgroundStyle == PlayerBackgroundStyle.BLURRED_ARTWORK ||
