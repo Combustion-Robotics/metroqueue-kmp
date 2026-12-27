@@ -3478,6 +3478,14 @@
     <string name="mixing_no_match_here">No beat match here. Try another starting point</string>
     <!-- Translators: Explanation shown when two songs' tempos are too far apart to keep them on the same beat. -->
     <string name="mixing_not_beat_matchable">Beat matching not possible between these tracks</string>
+    <!-- Translators: Shown under the "Auto" choice of the transition editor: why the app blends two songs on the beat. -->
+    <string name="mixing_auto_tempos_match">The tempos match, so the songs blend on the beat</string>
+    <!-- Translators: Shown under the "Auto" choice of the transition editor. The songs' musical keys don't go together, so they overlap for less time. -->
+    <string name="mixing_auto_keys_clash">The tempos match but the keys clash, so the blend is short</string>
+    <!-- Translators: Shown under the "Auto" choice of the transition editor: why the app doesn't match the beats of two songs. -->
+    <string name="mixing_auto_tempos_apart">The tempos are too far apart, so this is a plain crossfade</string>
+    <!-- Translators: Shown under the "Auto" choice of the transition editor: a song has too few clear beats to match. -->
+    <string name="mixing_auto_no_beat">There aren\u0027t enough clear beats to match, so this is a plain crossfade</string>
     <!-- Translators: Shown in the transition editor while a song's tempo and waveform are still being analyzed. -->
     <string name="mixing_analyzing">Analyzing…</string>
     <string name="mixing_wait_wifi">Waiting for Wi-Fi</string>

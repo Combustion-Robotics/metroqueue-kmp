@@ -9,12 +9,14 @@ import androidx.compose.runtime.setValue
 import com.metrolist.shared.db.entities.MixingTransitionEntity
 import com.metrolist.shared.db.entities.SongAnalysisEntity
 import com.metrolist.shared.model.SongItem
+import com.metrolist.shared.playback.AutoMixReason
 import com.metrolist.shared.playback.BEATS_PER_BAR
 import com.metrolist.shared.playback.LOCAL_GRID_SUFFIX
 import com.metrolist.shared.playback.MIXING_WAVEFORM_PER_SECOND
 import com.metrolist.shared.playback.MixingPreset
 import com.metrolist.shared.playback.MixingPresets
 import com.metrolist.shared.playback.MixingTransitionSpec
+import com.metrolist.shared.playback.autoMixReason
 import com.metrolist.shared.playback.autoMixSpec
 import com.metrolist.shared.playback.availableBars
 import com.metrolist.shared.playback.barAlignedBeat
@@ -70,6 +72,11 @@ class TransitionEditorState(
 
     private val auto =
         autoMixSpec(outgoing.toMixSong(outgoingDuration), incoming.toMixSong(incomingDuration))
+
+    /** Why Auto blends this pair the way it does; null while that can still change because beats are missing. */
+    val autoReason: AutoMixReason? =
+        autoMixReason(outgoing.toMixSong(outgoingDuration), incoming.toMixSong(incomingDuration), auto)
+            .takeIf { auto.beatMatch || !findingBeats }
 
     var bars by mutableIntStateOf(saved?.bars ?: auto.bars)
         private set
