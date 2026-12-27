@@ -57,6 +57,7 @@ import com.metrolist.shared.ui.menu.action
 import com.metrolist.shared.ui.menu.albumMediaMenuModel
 import com.metrolist.shared.ui.menu.artistMediaMenuModel
 import com.metrolist.shared.ui.menu.loadMediaItemSongs
+import com.metrolist.shared.ui.menu.mixingMenuActions
 import com.metrolist.shared.ui.menu.playlistMediaMenuModel
 import com.metrolist.shared.ui.menu.podcastMediaMenuModel
 import com.metrolist.shared.ui.menu.rememberDeleteUploadAction
@@ -318,18 +319,19 @@ internal fun MobileItemMenu(
                                 }
                             },
                         additionalActions =
-                            if (!canEditPlaylist && !item.id.startsWith("auto:")) {
-                                listOf(
-                                    action(
-                                        MetrolistIcons.Outlined.Edit,
-                                        stringResource(Res.string.edit_playlist_cover),
-                                        onDismiss,
-                                        { onEditPlaylist(item) },
-                                    ),
-                                )
-                            } else {
-                                emptyList()
-                            },
+                            mixingMenuActions(item.id) +
+                                if (!canEditPlaylist && !item.id.startsWith("auto:")) {
+                                    listOf(
+                                        action(
+                                            MetrolistIcons.Outlined.Edit,
+                                            stringResource(Res.string.edit_playlist_cover),
+                                            onDismiss,
+                                            { onEditPlaylist(item) },
+                                        ),
+                                    )
+                                } else {
+                                    emptyList()
+                                },
                     ),
             )
         }

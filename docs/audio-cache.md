@@ -18,7 +18,7 @@ While the song cache is enabled, Android fetches the missing ranges of the curre
 
 Mix needs complete songs for analysis, blends and the editor's preview. It reads the cached or downloaded song where there is one. Otherwise it copies a complete session capture, or downloads the current pair when network settings allow, into `automix-sources`, which keeps the four newest songs. A file only gets its final name once its byte count and container are verified. Blends themselves stay in memory.
 
-The song cache total includes these copies, and clearing the song cache deletes them. A file the player still reads is deleted by a later cleanup. Saved transitions and song analyses stay intact. Mix activation, "Mix in every queue" and mobile data permission stay on the device when restoring a backup.
+The song cache total includes these copies, and clearing the song cache deletes them. A file the player still reads is deleted by a later cleanup. iOS keeps its copies in `Caches/metrolist/automix` under the same rules, and completes the capture of a song that is already loaded even on mobile data, since that song is about to play in full. Saved transitions and song analyses stay intact. Mix activation, "Mix in every queue" and mobile data permission stay on the device when restoring a backup.
 
 ## Downloads
 

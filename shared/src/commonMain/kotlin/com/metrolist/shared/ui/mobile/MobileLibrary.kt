@@ -94,6 +94,7 @@ import com.metrolist.shared.model.sortedForLikedPlaylist
 import com.metrolist.shared.model.sortedForPlaylist
 import com.metrolist.shared.model.sortedForTopPlaylist
 import com.metrolist.shared.playback.fromPlaylist
+import com.metrolist.shared.playback.mixingQueueOrigin
 import com.metrolist.shared.playback.queuePlaylist
 import com.metrolist.shared.playlist.addSongToStoredPlaylist
 import com.metrolist.shared.playlist.moveSongInLocalPlaylist
@@ -815,6 +816,13 @@ internal fun MobileSongCollectionScreen(
                 }
             val displayedKeys = remember(displayedRows) { displayedRows.mapTo(mutableSetOf()) { it.second } }
 
+            val mixingPlaylistId = localPlaylistId ?: BuiltinPlaylist.LIKED.id.takeIf { isLikedCollection }
+            val inPlaylistOrder =
+                remember(mixingPlaylistId, displayedSongs, baseSongs) {
+                    mixingQueueOrigin(mixingPlaylistId, displayedSongs, baseSongs) != null
+                }
+            val onEditTransition = rememberTransitionEditing(mixingPlaylistId, playbackController, baseSongs, displayedRows)
+
             fun playSongs(
                 shuffle: Boolean,
                 selected: List<SongItem>? = null,
@@ -827,7 +835,11 @@ internal fun MobileSongCollectionScreen(
                             else -> queue.filter(selected.toSet()::contains)
                         }.fromPlaylist(localPlaylistId, playlist.title)
                     if (tracks.isNotEmpty()) {
-                        if (shuffle) playbackController.shuffleQueue(tracks) else playbackController.play(tracks.first(), tracks)
+                        if (shuffle) {
+                            playbackController.shuffleQueue(tracks)
+                        } else {
+                            playbackController.playPlaylist(tracks, mixingQueueOrigin(mixingPlaylistId, tracks, baseSongs))
+                        }
                     }
                 }
             }
@@ -867,6 +879,8 @@ internal fun MobileSongCollectionScreen(
                 },
                 playlist = playlist,
                 songs = displayedSongs,
+                mixingPlaylistId = mixingPlaylistId,
+                onEditTransition = onEditTransition.takeIf { inPlaylistOrder && !selection.active },
                 artworkSongs = baseSongs,
                 onAddSong = if (localPlaylistId != null) ({ showAddSong = true }) else null,
                 searchQuery = selectionQuery,
@@ -889,7 +903,11 @@ internal fun MobileSongCollectionScreen(
                         selection.toggle(displayedRows[index].second)
                     } else {
                         order.clickTrack(displayedSongs, index, selecting = false) { _, queue, target ->
-                            playbackController.playQueue(queue.fromPlaylist(localPlaylistId, playlist.title), target)
+                            playbackController.playPlaylistFrom(
+                                queue.fromPlaylist(localPlaylistId, playlist.title),
+                                target,
+                                mixingQueueOrigin(mixingPlaylistId, queue, baseSongs),
+                            )
                         }
                     }
                 },

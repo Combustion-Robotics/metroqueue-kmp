@@ -19,6 +19,8 @@ internal data class QueuePlaybackState(
     val radioQueueFinite: Boolean = queue.displayedItems.size > 1,
     val revision: String? = null,
     val wasPlaying: Boolean = false,
+    /** The playlist whose Mix applies to the queue. */
+    val mixingOrigin: String? = null,
 )
 
 @Serializable

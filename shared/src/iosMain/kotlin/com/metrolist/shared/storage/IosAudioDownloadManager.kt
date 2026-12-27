@@ -396,6 +396,9 @@ class IosAudioDownloadManager(
                 entries.forEach { entry -> if (!removeStoredAudio(entry)) removed = false }
                 val retainedPaths = database.dao().cachedAudioByLastAccessed(KIND_CACHE).mapTo(mutableSetOf()) { it.filePath }
                 if (!removeDirectoryFiles(cacheDirectory, retainedPaths)) removed = false
+                if (fileManager.fileExistsAtPath(iosMixDirectory) && !fileManager.removeItemAtPath(iosMixDirectory, error = null)) {
+                    removed = false
+                }
                 check(removed) { "Could not remove all audio files" }
             }
         }
@@ -511,7 +514,7 @@ class IosAudioDownloadManager(
 
     private suspend fun refreshStorageUsageLocked(): IosStorageUsage =
         IosStorageUsage(
-            cacheBytes = totalAudioSize(listOf(directorySize(cacheDirectory), directorySize(playbackCache.directory))),
+            cacheBytes = totalAudioSize(listOf(cacheDirectory, playbackCache.directory, iosMixDirectory).map(::directorySize)),
             // Count only recorded downloads; the Files app folder can also hold the user's own files.
             downloadBytes =
                 totalAudioSize(

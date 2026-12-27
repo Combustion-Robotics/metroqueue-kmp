@@ -53,6 +53,7 @@ if (useLocalInnerTubeX) {
     }
 }
 include(":shared")
+include(":beatweave")
 include(":listenTogetherProto")
 include(":opusDecoder")
 include(":androidApp")
