@@ -233,6 +233,7 @@ import com.metrolist.shared.ui.components.PlaylistEditDialog
 import com.metrolist.shared.ui.components.PlaylistEditor
 import com.metrolist.shared.ui.components.PlaylistSaveFeedback
 import com.metrolist.shared.ui.components.PlaylistSnackbarHost
+import com.metrolist.shared.ui.components.PlaylistUploadDialog
 import com.metrolist.shared.ui.components.PopupContent
 import com.metrolist.shared.ui.components.PopupVisibility
 import com.metrolist.shared.ui.components.RefreshIndicator
@@ -2148,6 +2149,7 @@ fun MobileApp(
 
             YouTubeSyncSnackbar(snackbarHostState)
             PlaylistCollaborationDialogs(database)
+            PlaylistUploadDialog(database)
             PopupVisibility(visible = YouTubeSessionState.showExpiredSessionNotice.collectAsState().value) {
                 AlertDialog(
                     onDismissRequest = YouTubeSessionState::dismissExpiredSessionNotice,

@@ -3215,6 +3215,28 @@
     <!-- Translators: Imperative action label for export playlist in the media item menus and playlist screen. -->
     <string name="export_playlist">Export playlist</string>
     <string name="sync_playlist">Sync playlist</string>
+    <!-- Translators: Imperative menu label and dialog title. Copies a playlist stored only in the app to YouTube Music. -->
+    <string name="upload_playlist">Upload to YouTube Music</string>
+    <!-- Translators: %1$s is the playlist name. -->
+    <string name="playlist_upload_description">Upload %1$s to your YouTube Music account and keep it synced from now on?</string>
+    <!-- Translators: Shown before uploading a playlist. %1$d is the number of audio files that exist only on this device. -->
+    <plurals name="playlist_upload_device_files">
+        <item quantity="one">%1$d song is a file on this device, which can't be uploaded. It moves to a separate local playlist.</item>
+        <item quantity="other">%1$d songs are files on this device, which can't be uploaded. They move to a separate local playlist.</item>
+    </plurals>
+    <string name="playlist_upload_only_device_files">Every song in this playlist is a file on this device, so there is nothing to upload.</string>
+    <!-- Translators: %1$s is the playlist name. -->
+    <string name="playlist_upload_finished">%1$s is now synced with YouTube Music.</string>
+    <!-- Translators: %1$d is the number of songs; %2$s is the name of the playlist they moved to. -->
+    <plurals name="playlist_upload_leftovers">
+        <item quantity="one">%1$d song couldn't be uploaded. It is now in the local playlist %2$s.</item>
+        <item quantity="other">%1$d songs couldn't be uploaded. They are now in the local playlist %2$s.</item>
+    </plurals>
+    <!-- Translators: Name of the local playlist for songs that couldn't be uploaded. %1$s is the original playlist name. -->
+    <string name="playlist_upload_leftovers_name">%1$s (not uploaded)</string>
+    <!-- Translators: %1$s is the playlist name. -->
+    <string name="playlist_upload_failed">Couldn't upload %1$s. The playlist on this device hasn't changed.</string>
+    <string name="playlist_upload_copy_left">An unfinished copy may still be in your YouTube Music library.</string>
     <!-- Translators: Imperative menu label and dialog title. Lets the owner of a playlist invite other people to edit it. -->
     <string name="collaborate">Collaborate</string>
     <string name="collaboration_description">Anyone who joins with your invite link can add and remove songs.</string>
