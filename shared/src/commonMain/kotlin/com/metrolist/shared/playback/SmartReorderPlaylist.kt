@@ -24,6 +24,8 @@ class SmartPlaylistOrder(
     val songs: List<SongItem>,
     val unknown: List<SongItem>,
     val message: String,
+    /** Whether the order differs from the playlist's own. */
+    val changed: Boolean,
 )
 
 suspend fun smartReorderPlaylist(playlist: List<SongItem>): SmartPlaylistOrder {
@@ -34,6 +36,7 @@ suspend fun smartReorderPlaylist(playlist: List<SongItem>): SmartPlaylistOrder {
     return SmartPlaylistOrder(
         songs = order.map(playable::get),
         unknown = unknown,
+        changed = order != playable.indices.toList(),
         // The first song stays first, analyzed or not.
         message =
             if (unknown.size == playable.size) {

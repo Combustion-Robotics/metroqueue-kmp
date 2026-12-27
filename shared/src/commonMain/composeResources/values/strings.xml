@@ -3334,6 +3334,8 @@
         <item quantity="one">Reordered. %1$d song isn't analyzed yet, so it's at the end.</item>
         <item quantity="other">Reordered. %1$d songs aren't analyzed yet, so they're at the end.</item>
     </plurals>
+    <!-- Translators: Button on the message after Smart Reorder played a playlist in a new order. It stores that order in the playlist. -->
+    <string name="smart_reorder_save">Save this order</string>
     <!-- Translators: Message when Smart Reorder found nothing to change. -->
     <string name="smart_reorder_unchanged">These songs are already in the best order</string>
     <!-- Translators: Message when Smart Reorder cannot work yet because the tempo and key of the songs are unknown. The app finds them in the background. -->

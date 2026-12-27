@@ -1310,7 +1310,7 @@ fun AutoPlaylistScreen(
                                 scope.launch {
                                     playerConnection
                                         ?.playSmartReordered(id, songs.fromCurrentPlaylist(), title)
-                                        ?.let { Toast.makeText(context, it, Toast.LENGTH_LONG).show() }
+                                        ?.let { Toast.makeText(context, it.message, Toast.LENGTH_LONG).show() }
                                 }
                             }
                     }.orEmpty(),
