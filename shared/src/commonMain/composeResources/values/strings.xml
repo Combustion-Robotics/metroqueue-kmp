@@ -3168,6 +3168,10 @@
     <string name="add_to_queue_before_upcoming">Play added songs first</string>
     <!-- Translators: Supporting text beneath the "Play added songs first" option. "Add to queue" is the menu action with that name. -->
     <string name="add_to_queue_before_upcoming_desc">Add to queue puts songs before the rest of the album, playlist or radio</string>
+    <!-- Translators: Option in the queue settings. Added songs are the ones the user picked with "Add to queue" or "Play next". -->
+    <string name="new_radio_after_added_songs">New radio after added songs</string>
+    <!-- Translators: Supporting text beneath the "New radio after added songs" option. -->
+    <string name="new_radio_after_added_songs_desc">When your last added song starts, replace the radio or shuffled songs after it with a new radio based on that song</string>
     <!-- Translators: Option or section label for prevent duplicate tracks in queue in the settings. -->
     <string name="prevent_duplicate_tracks_in_queue">Prevent duplicate tracks in queue</string>
     <!-- Translators: Supporting text beneath the prevent duplicate tracks in queue option in the settings. -->
@@ -3351,6 +3355,12 @@
     <string name="automix_mobile_data">Use mobile data for Mix</string>
     <!-- Translators: Dialog message shown when allowing Mix to use mobile data. -->
     <string name="automix_mobile_data_confirm">Songs that are not cached will be downloaded a second time over mobile data.</string>
+    <!-- Translators: Button in the queue that removes every song except the current one. -->
+    <string name="clear_queue">Clear queue</string>
+    <!-- Translators: Heading in the queue above the songs the user added to play after the current one. -->
+    <string name="next_in_queue">Next in queue</string>
+    <!-- Translators: Heading in the queue above the songs that follow the ones the user added. %1$s is the name of the playlist, album or radio they come from. -->
+    <string name="next_from">Next from: %1$s</string>
     <!-- Translators: Button in the queue that puts the coming songs in the order that blends best, by tempo and musical key. In a playlist's menu it plays the playlist in that order. -->
     <string name="smart_reorder">Smart Reorder</string>
     <!-- Translators: Message after Smart Reorder changed the order of the queue. -->

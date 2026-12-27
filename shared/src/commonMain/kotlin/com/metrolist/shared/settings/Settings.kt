@@ -186,6 +186,7 @@ import com.metrolist.shared.constants.MusicMembershipKey
 import com.metrolist.shared.constants.MusicVideoCacheJsonKey
 import com.metrolist.shared.constants.MusicVideoPlaybackEnabledKey
 import com.metrolist.shared.constants.MusicVideoQualityKey
+import com.metrolist.shared.constants.NewRadioAfterAddedSongsKey
 import com.metrolist.shared.constants.OfflineModeKey
 import com.metrolist.shared.constants.PauseOnMuteKey
 import com.metrolist.shared.constants.PendingContinuePlaybackKey
@@ -975,6 +976,7 @@ class Settings(
     var disableLoadMoreWhenRepeatAll by preference(false)
     var preventDuplicateTracksInQueue by preference(false)
     var addToQueueBeforeUpcoming by preference(AddToQueueBeforeUpcomingKey, true)
+    var newRadioAfterAddedSongs by preference(NewRadioAfterAddedSongsKey, false)
     var innerTubeCookie by preference("")
     var isQueueLocked by preference(true)
     var playerConfigRemoteJson by preference("")

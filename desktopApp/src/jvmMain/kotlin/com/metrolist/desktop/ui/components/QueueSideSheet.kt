@@ -40,6 +40,7 @@ import com.metrolist.shared.model.SongItem
 import com.metrolist.shared.model.isPodcast
 import com.metrolist.shared.model.previewAspectRatio
 import com.metrolist.shared.playback.ANY_QUEUE_MIX
+import com.metrolist.shared.playback.QUEUE_SOURCE_ADDED_MANUALLY
 import com.metrolist.shared.playback.QueueRemoval
 import com.metrolist.shared.settings.Settings
 import com.metrolist.shared.settings.displayNames
@@ -128,6 +129,7 @@ internal fun DesktopQueueContent(
         uniqueKey = if (isSuggested) "rec_$entryKey" else entryKey.toString(),
         thumbnailAspectRatio = previewAspectRatio,
         checkAiLabel = !isLocal && !isUploaded && !isPodcast && !isUnavailable,
+        isAddedByUser = queueSourceTitle == QUEUE_SOURCE_ADDED_MANUALLY,
     )
 
     val queueSongs = remember(queueState.entries, metadataRevision) { queueState.entries.map { SongMetadataState.apply(it.song) } }
@@ -209,6 +211,7 @@ internal fun DesktopQueueContent(
                         selectedEntryKeys = selectedEntryKeys,
                         currentEntryKey = queueState.entries.getOrNull(queueState.currentIndex)?.key,
                         isPlaying = PlayerState.isPlaying,
+                        queueTitle = PlayerState.queueTitle,
                     ),
                 isListenTogetherGuest = isListenTogetherGuest,
                 isDesktopPanel = true,
@@ -302,6 +305,14 @@ internal fun DesktopQueueContent(
 
                         QueueEvent.ToggleShuffle -> {
                             PlayerState.toggleShuffle()
+                        }
+
+                        QueueEvent.ClearQueue -> {
+                            PlayerState
+                                .removeQueueItems(
+                                    queueState.entries.indices.toSet() - queueState.currentIndex,
+                                )?.let(::showRemovalUndo)
+                            selectedEntryKeys = emptySet()
                         }
 
                         QueueEvent.SmartReorder -> {

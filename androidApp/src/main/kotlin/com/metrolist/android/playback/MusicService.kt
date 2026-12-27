@@ -159,6 +159,7 @@ import com.metrolist.shared.playback.playbackAudioQuality
 import com.metrolist.shared.playback.playbackNormalizationGain
 import com.metrolist.shared.playback.shouldSkipAfterPlaybackFailure
 import com.metrolist.shared.playback.sponsorblock.observeSponsorBlockSkipping
+import com.metrolist.shared.playback.startRadioAfterAddedSongs
 import com.metrolist.shared.scrobble.ScrobbleManager
 import com.metrolist.shared.scrobble.ScrobbleSessions
 import com.metrolist.shared.settings.AutomotiveSongPlaybackMode
@@ -2020,6 +2021,20 @@ class MusicService :
             if (castManager.state.value.isConnected) stopCastPlayback()
         }
         queueCoordinator.observeAutoLoadMore()
+        serviceScope.launch {
+            startRadioAfterAddedSongs(
+                queue = player.queueState,
+                isPlaying = player.isPlaying,
+                isRadioQueue = { queueCoordinator.explicitRadioQueue.value },
+                isShuffled = { player.isShuffleEnabled },
+                isInTransition = { transitions.isCrossfading || transitions.hasStartedMix || player.playbackTransitionPending.value },
+                canStartRadio = {
+                    repeatMode.value == Player.REPEAT_MODE_OFF && !AndroidDeviceConnect.manager.remote.isFollowing &&
+                        !AndroidListenTogetherManager.isGuestPlaybackLocked
+                },
+                startRadio = { playMix(it, startPlaying = player.wantsPlayback) },
+            )
+        }
         serviceScope.launch {
             combine(
                 player.currentPosition
@@ -3895,6 +3910,10 @@ class MusicService :
         playbackBenchmark.cancel()
         queueCoordinator.playMix(seed, startPlaying, remoteRepeatMode)
     }
+
+    fun stopPlaylistPages(): PlaylistPage? = queueCoordinator.stopPlaylistPages()
+
+    fun resumePlaylistPages(page: PlaylistPage) = queueCoordinator.resumePlaylistPages(page)
 
     fun updatePendingRestorePosition(position: Long) = queueCoordinator.updatePendingRestorePosition(position)
 

@@ -119,6 +119,7 @@ import com.metrolist.shared.playback.shouldPlayAfterSongChange
 import com.metrolist.shared.playback.shouldSkipAfterPlaybackFailure
 import com.metrolist.shared.playback.songsShareAlbum
 import com.metrolist.shared.playback.sponsorblock.observeSponsorBlockSkipping
+import com.metrolist.shared.playback.startRadioAfterAddedSongs
 import com.metrolist.shared.playlist.PlaylistSave
 import com.metrolist.shared.scrobble.ScrobbleManager
 import com.metrolist.shared.settings.BlockedContent
@@ -1553,9 +1554,22 @@ object PlayerState {
         artwork.updateTrack(currentTrack, startArtworkFetch)
     }
 
+    val queueTitle: String? get() = syncSession.title
+
     init {
         scope.launch { playbackUiVisible.collect(player::setProgressUiVisible) }
         scope.launch { playbackUiVisible.collect(DiscordRpcManager::setForeground) }
+        scope.launch {
+            startRadioAfterAddedSongs(
+                queue = queue.state,
+                isPlaying = player.isPlaying,
+                isRadioQueue = { syncSession.explicitRadioQueue },
+                isShuffled = { queue.isShuffled },
+                isInTransition = { transitions.isCrossfading || isPlaybackResolving || !player.playbackReady },
+                canStartRadio = { repeatMode == RepeatMode.OFF && !deviceConnect.isFollowing && !isListenTogetherGuest() },
+                startRadio = ::startRadio,
+            )
+        }
         scope.launch {
             observeSponsorBlockSkipping(
                 currentSong = player.currentSong,

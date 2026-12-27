@@ -1370,6 +1370,8 @@ class PlayerViewModel(
 
     fun removeQueueEntries(entryKeys: Set<Long>) = playerConnection.removeQueueEntries(entryKeys)
 
+    fun clearQueue(): QueueRemoval? = playerConnection.clearQueue()
+
     fun pendingQueueRemovals(): List<QueueRemoval> = playerConnection.pendingQueueRemovals()
 
     fun discardQueueUndo(removals: List<QueueRemoval>) {

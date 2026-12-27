@@ -206,6 +206,7 @@ class PlayerConnection(
     val playbackCommands: Flow<Long> get() = _isConnected.flatMapLatest { musicService?.playbackCommands ?: flowOf(0L) }
 
     private var queueUndo: QueueUndo? = null
+    private var clearedPlaylist: Pair<QueueRemoval, PlaylistPage>? = null
     internal val explicitPlaybackGeneration: Long get() = PlaybackSelections.current
     private var playlistRequestJob: Job? = null
 
@@ -1877,6 +1878,15 @@ class PlayerConnection(
         return localRemoval
     }
 
+    override fun clearQueue(): QueueRemoval? {
+        val service = musicService ?: return null
+        val queue = service.player.queueState.value
+        val current = queue.entries.getOrNull(queue.currentIndex) ?: return null
+        val removal = removeQueueEntries(queue.entries.mapTo(mutableSetOf()) { it.key } - current.key) ?: return null
+        if (!AndroidDeviceConnect.manager.remote.isFollowing) clearedPlaylist = service.stopPlaylistPages()?.let { removal to it }
+        return removal
+    }
+
     override fun pendingQueueRemovals(): List<QueueRemoval> = queueUndo?.removals.orEmpty()
 
     override fun discardQueueUndo(removals: List<QueueRemoval>) {
@@ -1889,7 +1899,10 @@ class PlayerConnection(
         val undo = queueUndo
         queueUndo = null
         if (undo == null || undo.removals != removals ||
-            !undo.isCurrent(player.queueSnapshot(), sync.state.value.sessionId, sync.queueRevision)
+            !(
+                undo.isCurrent(player.queueSnapshot(), sync.state.value.sessionId, sync.queueRevision) ||
+                    undo.isExtended(player.queueSnapshot(), sync.state.value.sessionId)
+            )
         ) {
             sync.reportError(DcSyncError.STALE_QUEUE)
             return
@@ -1907,6 +1920,8 @@ class PlayerConnection(
         }
         if (AndroidListenTogetherManager.isGuestPlaybackLocked) return
         removals.asReversed().forEach(player::restoreQueueItems)
+        clearedPlaylist?.let { (removal, page) -> if (removals.any { it === removal }) musicService?.resumePlaylistPages(page) }
+        clearedPlaylist = null
     }
 
     fun moveQueueItem(

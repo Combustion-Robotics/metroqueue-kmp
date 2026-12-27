@@ -16,6 +16,14 @@ data class QueueUndo(
         this.sessionId == sessionId && after.currentIndex == queue.currentIndex &&
             if (sessionId == null) after == queue else this.queueRevision == queueRevision
 
+    /** Whether autoplay only added songs behind [after], which leaves the places of the removed ones as they were. */
+    fun isExtended(
+        queue: MusicQueueSnapshot,
+        sessionId: String?,
+    ): Boolean =
+        this.sessionId == null && sessionId == null && after.currentIndex == queue.currentIndex && after.isShuffled == queue.isShuffled &&
+            queue.displayedItems.take(after.displayedItems.size) == after.displayedItems
+
     /** Maps each removal, whose indices assume the earlier ones already happened, back to [before]. */
     fun originalRemovalIndices(): Set<Int> {
         val remaining = before.displayedItems.indices.toMutableList()
