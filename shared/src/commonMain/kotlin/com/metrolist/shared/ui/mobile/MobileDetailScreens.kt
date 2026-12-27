@@ -71,6 +71,7 @@ import com.metrolist.shared.model.withPlayedUpdate
 import com.metrolist.shared.model.withSavedUpdate
 import com.metrolist.shared.playback.fromPlaylist
 import com.metrolist.shared.playback.fullArtistShelfQueue
+import com.metrolist.shared.playback.mixingQueueOrigin
 import com.metrolist.shared.playback.queuePlaylist
 import com.metrolist.shared.playlist.PlaylistChanges
 import com.metrolist.shared.playlist.addSongToStoredPlaylist
@@ -750,6 +751,25 @@ internal fun MobilePlaylistScreen(
                 }
             val displayedKeys = remember(displayedRows) { displayedRows.mapTo(mutableSetOf()) { it.second } }
 
+            fun mixingOrigin(
+                queue: List<SongItem>,
+                query: String,
+            ) = mixingQueueOrigin(
+                playlistId,
+                sorting.sort,
+                sorting.direction,
+                searchActive = query.isNotBlank(),
+                shuffled = false,
+                matchesPlaylistOrder =
+                    page?.hasMore != true && queue.map { it.id } ==
+                        BlockedContent
+                            .filterSongs(
+                                sourceSongs,
+                            ).map { it.id },
+            )
+            val inPlaylistOrder = remember(songs, selectionQuery, sorting) { mixingOrigin(songs, selectionQuery) != null }
+            val onEditTransition = rememberTransitionEditing(playlistId, playbackController, songs, displayedRows)
+
             fun removeSong(song: SongItem) {
                 scope.launch {
                     editMutex.withLock {
@@ -784,6 +804,8 @@ internal fun MobilePlaylistScreen(
                 },
                 playlist = playlist,
                 songs = displayedSongs,
+                mixingPlaylistId = playlistId,
+                onEditTransition = onEditTransition.takeIf { inPlaylistOrder && !selection.active },
                 artworkSongs = loadedSongs,
                 isFavorite = bookmark.isBookmarked,
                 onFavorite = bookmark.toggle,
@@ -874,7 +896,7 @@ internal fun MobilePlaylistScreen(
                 onPlayAll = {
                     withPlaybackSongs { ordered ->
                         val queue = ordered.filterForPlaylistSearch(selectionQuery).fromPlaylist(playlistId, playlist.title)
-                        queue.firstOrNull { !it.isUnavailable }?.let { playbackController.play(it, queue) }
+                        playbackController.playPlaylist(queue, mixingOrigin(ordered, selectionQuery))
                     }
                 },
                 onShuffle = {
@@ -891,7 +913,14 @@ internal fun MobilePlaylistScreen(
                     } else {
                         withPlaybackSongs { queue ->
                             val target = queue.indexOfPlaylistOccurrence(song)
-                            if (target >= 0) playbackController.playQueue(queue.fromPlaylist(playlistId, playlist.title), target)
+                            if (target >= 0) {
+                                // The tap plays the whole list, so the search box doesn't count here.
+                                playbackController.playPlaylistFrom(
+                                    queue.fromPlaylist(playlistId, playlist.title),
+                                    target,
+                                    mixingOrigin(queue, query = ""),
+                                )
+                            }
                         }
                     }
                 },

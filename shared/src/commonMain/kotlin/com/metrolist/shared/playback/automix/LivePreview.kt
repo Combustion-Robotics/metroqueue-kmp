@@ -5,14 +5,18 @@ import com.metrolist.shared.playback.MixTempo
 import com.metrolist.shared.playback.MixingTransitionSpec
 import com.metrolist.shared.playback.normalizationBoostPcm16
 import com.metrolist.shared.utils.Logger
+import kotlinx.atomicfu.locks.SynchronizedObject
+import kotlinx.atomicfu.locks.synchronized
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.IO
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.job
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import org.metrolist.beatweave.MixCancelledException
-import java.io.File
-import kotlin.concurrent.thread
+import kotlin.concurrent.Volatile
 import kotlin.math.roundToLong
 
 private const val TAG = "MixPreview"
@@ -44,33 +48,37 @@ internal expect fun requestPreviewFocus(onLost: () -> Unit): (() -> Unit)?
 private class PreviewSong(
     source: MixPreviewSource,
 ) {
-    private val file = File(source.path)
+    private val file = AutomixFile(source.path)
     val gain = source.gain
     private var decoded: SongPcm? = null
     private var span = 0.0..0.0
+    private val lock = SynchronizedObject()
 
-    @Synchronized
     fun covering(
         from: Double,
         to: Double,
         rate: Int?,
         isCancelled: () -> Boolean,
-    ): SongPcm {
-        decoded?.let { if (from.coerceAtLeast(0.0) >= span.start && to <= span.endInclusive) return it }
-        decoded = null
-        val window = AutomixWindow.around(from..to, SPARE_SECONDS)
-        return Automix.holdingAnalysis { decodeAutomixTrack(file, rate, window, isCancelled) }.also {
-            decoded = it
-            span = window.startSeconds!!..to + SPARE_SECONDS
+    ): SongPcm =
+        synchronized(lock) {
+            decoded?.let { if (from.coerceAtLeast(0.0) >= span.start && to <= span.endInclusive) return it }
+            decoded = null
+            val window = AutomixWindow.around(from..to, SPARE_SECONDS)
+            Automix.holdingAnalysis { decodeAutomixTrack(file, rate, window, isCancelled) }.also {
+                decoded = it
+                span = window.startSeconds!!..to + SPARE_SECONDS
+            }
         }
-    }
 }
 
-internal actual fun mixingLivePreview(onFocusLost: () -> Unit): MixingLivePreview = LivePreview(onFocusLost)
+/** Only where [Automix] is supported. */
+internal fun mixingLivePreview(onFocusLost: () -> Unit): MixingLivePreview = LivePreview(onFocusLost)
 
 private class LivePreview(
     private val onFocusLost: () -> Unit,
 ) : MixingLivePreview {
+    private val lock = SynchronizedObject()
+
     @Volatile override var volume: Float = 0f
     override val status = MutableStateFlow(MixPreviewStatus.STOPPED)
     override val playhead = MutableStateFlow<MixPreviewPlayhead?>(null)
@@ -93,7 +101,7 @@ private class LivePreview(
             val job = coroutineContext.job
             val pair = PreviewSong(outgoing) to PreviewSong(incoming)
             try {
-                synchronized(this@LivePreview) { timing }?.let { decode(pair, it) { !job.isActive } }
+                synchronized(lock) { timing }?.let { decode(pair, it) { !job.isActive } }
                 songs = pair
                 true
             } catch (error: MixCancelledException) {
@@ -118,30 +126,32 @@ private class LivePreview(
         return outgoing to songs.second.covering(at.incomingStart, end, outgoing.sampleRate, isCancelled)
     }
 
-    @Synchronized
     override fun update(spec: MixingTransitionSpec) {
-        val before = this.spec
-        // Style and curve edits keep the running clock and stretcher.
-        if (before != null && before.outgoingStartMs == spec.outgoingStartMs && before.incomingStartMs == spec.incomingStartMs &&
-            before.bars == spec.bars && before.beatMatch == spec.beatMatch && before.timedSeconds == spec.timedSeconds
-        ) {
-            this.spec = spec
-        } else {
-            replace(spec)
+        synchronized(lock) {
+            val before = this.spec
+            // Style and curve edits keep the running clock and stretcher.
+            if (before != null && before.outgoingStartMs == spec.outgoingStartMs && before.incomingStartMs == spec.incomingStartMs &&
+                before.bars == spec.bars && before.beatMatch == spec.beatMatch && before.timedSeconds == spec.timedSeconds
+            ) {
+                this.spec = spec
+            } else {
+                replace(spec)
+            }
         }
     }
 
-    @Synchronized
     override fun retime(
         outgoingAnalysis: SongAnalysisEntity?,
         incomingAnalysis: SongAnalysisEntity?,
         spec: MixingTransitionSpec,
     ) {
-        val before = outgoingTempo to incomingTempo
-        outgoingTempo = outgoingAnalysis?.tempo
-        incomingTempo = incomingAnalysis?.tempo
-        // A row can also be rewritten just to add the key.
-        if (before.first.sameBeats(outgoingTempo) && before.second.sameBeats(incomingTempo)) update(spec) else replace(spec)
+        synchronized(lock) {
+            val before = outgoingTempo to incomingTempo
+            outgoingTempo = outgoingAnalysis?.tempo
+            incomingTempo = incomingAnalysis?.tempo
+            // A row can also be rewritten just to add the key.
+            if (before.first.sameBeats(outgoingTempo) && before.second.sameBeats(incomingTempo)) update(spec) else replace(spec)
+        }
     }
 
     private fun MixTempo?.sameBeats(other: MixTempo?) =
@@ -153,37 +163,41 @@ private class LivePreview(
         if (session != null) play(leadBars = 1)
     }
 
-    @Synchronized
     override fun play(leadBars: Int) {
-        val songs = songs ?: return
-        if (abandonFocus == null) abandonFocus = requestPreviewFocus(::loseFocus) ?: return
-        session?.stopped = true
-        status.value = MixPreviewStatus.LOADING
-        val next = Session(songs, spec ?: return, timing ?: return, outgoingTempo, leadBars)
-        session = next
-        thread(name = TAG) { next.run() }
+        synchronized(lock) {
+            val songs = songs ?: return
+            if (abandonFocus == null) abandonFocus = requestPreviewFocus(::loseFocus) ?: return
+            session?.stopped = true
+            status.value = MixPreviewStatus.LOADING
+            val next = Session(songs, spec ?: return, timing ?: return, outgoingTempo, leadBars)
+            session = next
+            val _ = CoroutineScope(Dispatchers.IO).launch { next.run() }
+        }
     }
 
-    @Synchronized
     private fun loseFocus() {
-        if (abandonFocus == null) return
-        close()
-        onFocusLost()
+        synchronized(lock) {
+            if (abandonFocus == null) return
+            close()
+            onFocusLost()
+        }
     }
 
-    @Synchronized
     override fun stop() {
-        session?.stopped = true
-        session = null
-        status.value = MixPreviewStatus.STOPPED
-        playhead.value = null
+        synchronized(lock) {
+            session?.stopped = true
+            session = null
+            status.value = MixPreviewStatus.STOPPED
+            playhead.value = null
+        }
     }
 
-    @Synchronized
     override fun close() {
-        stop()
-        abandonFocus?.invoke()
-        abandonFocus = null
+        synchronized(lock) {
+            stop()
+            abandonFocus?.invoke()
+            abandonFocus = null
+        }
     }
 
     /** One playback on its own thread and output, from a Play to a Stop or the next one. */
@@ -202,7 +216,7 @@ private class LivePreview(
             } catch (error: Exception) {
                 if (!stopped) Logger.w(TAG, "Preview failed", error)
             } finally {
-                synchronized(this@LivePreview) { if (session === this) stop() }
+                synchronized(lock) { if (session === this) stop() }
             }
         }
 
@@ -339,7 +353,7 @@ private class LivePreview(
                 val played = output.playedFrames
                 while (pending.size > 1 && pending[1].first <= played) pending.removeFirst()
                 val (start, shown) = pending.first()
-                synchronized(this@LivePreview) {
+                synchronized(lock) {
                     if (session === this@Session) {
                         status.value = MixPreviewStatus.PLAYING
                         playhead.value = shown((played - start).coerceAtLeast(0L))

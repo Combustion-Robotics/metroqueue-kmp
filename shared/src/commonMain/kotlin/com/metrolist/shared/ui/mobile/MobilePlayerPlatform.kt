@@ -7,6 +7,7 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
+import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -108,7 +109,23 @@ internal class MobilePlayerPlatform(
     override fun isTouchExplorationEnabled() = touchExplorationEnabled
 
     @Composable
-    override fun artworkCrossfade(currentSongId: String?) = PlayerArtworkCrossfade()
+    override fun artworkCrossfade(currentSongId: String?): PlayerArtworkCrossfade {
+        val blend =
+            LocalPlaybackController.current.mixingHost
+                ?.blend
+                ?.collectAsState() ?: return PlayerArtworkCrossfade()
+        val nextArtwork by remember(blend, currentSongId) {
+            derivedStateOf {
+                blend.value
+                    ?.takeIf { it.outgoingSong?.id == currentSongId }
+                    ?.nextSong
+                    ?.thumbnail
+            }
+        }
+        return remember(nextArtwork, blend) {
+            PlayerArtworkCrossfade(nextArtwork, isMix = nextArtwork != null) { blend.value?.progress ?: 0f }
+        }
+    }
 
     @Composable
     override fun rememberCastDialogLauncher(onShowCastDialog: () -> Unit): () -> Unit = onShowCastDialog
