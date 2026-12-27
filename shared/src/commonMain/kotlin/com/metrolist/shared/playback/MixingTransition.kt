@@ -99,7 +99,11 @@ suspend fun DatabaseDao.mixingPair(
     fromSongId: String,
     toSongId: String,
 ) = MixingPair(
-    mixingTransition(mixingPlaylistKey(playlistId), fromSongId, toSongId)?.toSpec(),
+    if (playlistId == ANY_QUEUE_MIX) {
+        latestMixingTransition(fromSongId, toSongId)
+    } else {
+        mixingTransition(mixingPlaylistKey(playlistId), fromSongId, toSongId)
+    }?.toSpec(),
     songAnalysis(fromSongId),
     songAnalysis(toSongId),
 )

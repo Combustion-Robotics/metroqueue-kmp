@@ -46,7 +46,7 @@ internal class DesktopQueueTransitions(
     private val mixingOriginFor: (SongItem) -> String?,
     private val allowed: () -> Boolean = { true },
     /** A mixed playlist's saved transition and stored analyses for a pair. */
-    private val mixingPair: suspend (fromSongId: String, toSongId: String) -> MixingPair? = { _, _ -> null },
+    private val mixingPair: suspend (playlistId: String, fromSongId: String, toSongId: String) -> MixingPair? = { _, _, _ -> null },
 ) {
     private var crossfadeJob: Job? = null
     var isCrossfading = false
@@ -344,7 +344,7 @@ internal class DesktopQueueTransitions(
                                 }
                                 MixingAnalysis.awaitPair(mixingOrigin, from, next)
                                 if (!MixedPlaylists.isMixed(mixingOrigin)) return@mix
-                                val transition = prepareAutomix(resource, next, instanceId, ratio) ?: return@mix
+                                val transition = prepareAutomix(mixingOrigin, resource, next, instanceId, ratio) ?: return@mix
                                 val deadline = minOf(armedAutomix?.fadeStartMs ?: Long.MAX_VALUE, transition.fadeStartMs)
                                 if (player.currentPlaybackPositionMs() >= deadline - AUTOMIX_REPLACE_LEAD_MS ||
                                     !player.releaseOutputHandoff(preserveStartedMix = true)
@@ -380,6 +380,7 @@ internal class DesktopQueueTransitions(
     }
 
     private suspend fun prepareAutomix(
+        mixingOrigin: String,
         nextResource: PlaybackResource,
         next: SongItem,
         instanceId: Long,
@@ -390,7 +391,7 @@ internal class DesktopQueueTransitions(
             current = player.currentPlaybackResource.value,
             next = nextResource,
             // The queue keeps the playlist's own song; playback may have swapped it for an audio counterpart with another id.
-            pair = { (queue.currentItem() ?: player.currentSong.value)?.let { mixingPair(it.id, next.id) } },
+            pair = { (queue.currentItem() ?: player.currentSong.value)?.let { mixingPair(mixingOrigin, it.id, next.id) } },
             outgoingFile = { AutomixSources.file(it) },
             incomingFile = { AutomixSources.file(nextResource) },
             playbackPosition = player.currentPosition,

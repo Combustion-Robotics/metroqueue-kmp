@@ -1,10 +1,11 @@
 package com.metrolist.shared.settings
 
+import com.metrolist.shared.playback.ANY_QUEUE_MIX
 import com.metrolist.shared.playback.mixingPlaylistKey
 import kotlinx.serialization.json.Json
 import kotlin.concurrent.Volatile
 
-/** Playlists the user listens to with mixing on. Device-local; reading it inside a composable is reactive. */
+/** Playlists the user listens to with mixing on, and [ANY_QUEUE_MIX]. Device-local; reading it inside a composable is reactive. */
 object MixedPlaylists {
     private val store =
         MixedPlaylistStore(
@@ -12,7 +13,7 @@ object MixedPlaylists {
             write = { Settings.shared.mixedPlaylistsJson = it },
         )
 
-    fun isMixed(playlistId: String): Boolean = store.isMixed(playlistId)
+    fun isMixed(playlistId: String): Boolean = if (playlistId == ANY_QUEUE_MIX) Settings.shared.mixAnyQueue else store.isMixed(playlistId)
 
     fun hasAny(): Boolean = store.hasAny()
 

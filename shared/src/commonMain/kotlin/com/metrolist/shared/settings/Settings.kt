@@ -174,6 +174,7 @@ import com.metrolist.shared.constants.LyricsYoutubeMusicEnabledKey
 import com.metrolist.shared.constants.MatugenThemeKey
 import com.metrolist.shared.constants.MetroEasterEggUnlockedKey
 import com.metrolist.shared.constants.MinimumSongDurationSecondsKey
+import com.metrolist.shared.constants.MixAnyQueueKey
 import com.metrolist.shared.constants.MixedPlaylistsJsonKey
 import com.metrolist.shared.constants.MonochromePlayerControlsKey
 import com.metrolist.shared.constants.MultilineSongTitlesKey
@@ -582,6 +583,7 @@ class Settings(
             PlaybackNetworkStateStore.setOfflineMode(value)
         }
 
+    var mixAnyQueue by preference(MixAnyQueueKey, false)
     var automixMobileData by preference(AutomixMobileDataKey, false)
     var audioOffloadFailedBuild by preference(AudioOffloadFailedBuildKey, "")
     var sponsorBlockEnabled by preference(SponsorBlockEnabledKey, false)
@@ -1669,6 +1671,7 @@ class Settings(
                     AutoDownloadPlaylistAdditionsKey,
                     KeepDownloadedPlaylistsJsonKey,
                     MixedPlaylistsJsonKey,
+                    MixAnyQueueKey,
                     AutomixMobileDataKey,
                     OfflineModeKey,
                     CarLightsDeviceAddressKey,
