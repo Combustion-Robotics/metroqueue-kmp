@@ -66,6 +66,7 @@ import com.metrolist.shared.db.MusicDatabase
 import com.metrolist.shared.db.daos.DatabaseDao
 import com.metrolist.shared.db.entities.MixingTransitionEntity
 import com.metrolist.shared.db.entities.SongAnalysisEntity
+import com.metrolist.shared.deviceconnect.data.DeviceDataDeletions
 import com.metrolist.shared.generated.resources.Res
 import com.metrolist.shared.generated.resources.close
 import com.metrolist.shared.generated.resources.mixing_bpm
@@ -302,7 +303,14 @@ fun TransitionEditor(
                     try {
                         // Closing the editor must not separate a stored edit from the news of it.
                         withContext(NonCancellable) {
-                            if (row != null) dao.upsert(row) else loaded.row?.let { dao.delete(it) }
+                            if (row != null) {
+                                dao.upsert(row)
+                            } else {
+                                loaded.row?.let {
+                                    dao.delete(it)
+                                    DeviceDataDeletions.transitionDeleted(playlistKey, from.id, to.id)
+                                }
+                            }
                             isCustom = row != null
                             MixingTransitionChanges.notifyChanged(playlistKey, from.id, to.id)
                         }

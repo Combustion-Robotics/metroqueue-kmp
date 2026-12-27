@@ -401,6 +401,12 @@ interface CacheDao {
     @Query("SELECT * FROM mixing_transition WHERE playlistId = :playlistId")
     fun mixingTransitions(playlistId: String): Flow<List<MixingTransitionEntity>>
 
+    @Query("SELECT * FROM mixing_transition")
+    fun allMixingTransitions(): Flow<List<MixingTransitionEntity>>
+
+    @Query("SELECT * FROM mixing_transition")
+    suspend fun storedMixingTransitions(): List<MixingTransitionEntity>
+
     @Upsert
     suspend fun upsert(transition: MixingTransitionEntity)
 

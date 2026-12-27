@@ -36,6 +36,7 @@ data class DeviceConnectSettingsHost(
     val onRequestPermission: () -> Unit = {},
     val onUpdateName: (String) -> Unit,
     val onUpdateServerPort: (Int) -> Unit,
+    val onSyncDataChange: (Boolean) -> Unit,
     val onRescan: () -> Unit,
     val onConnectDirect: (String) -> Unit,
     val onPair: (String) -> Unit,
@@ -103,6 +104,13 @@ internal fun SettingsUiRegistryBuilder.deviceConnectPage(host: DeviceConnectSett
                 placeholder = portHint,
                 textError = { if (parseServerPort(it) == null) portHint else null },
             ) { parseServerPort(it)?.let(host.onUpdateServerPort) }
+            switch(
+                id = "deviceConnectSyncData",
+                title = stringResource(Res.string.device_connect_sync_data),
+                checked = Settings.shared.deviceConnectSyncData,
+                description = stringResource(Res.string.device_connect_sync_data_summary),
+                onCheckedChange = host.onSyncDataChange,
+            )
             if (state.serverRunning) {
                 action(
                     id = "deviceConnectThisDevice",

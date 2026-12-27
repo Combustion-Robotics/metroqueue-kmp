@@ -411,6 +411,7 @@ fun MobileApp(
                 },
                 onUpdateName = manager::updateDeviceName,
                 onUpdateServerPort = manager::updateServerPort,
+                onSyncDataChange = manager::updateDataSync,
                 onRescan = manager::rescan,
                 onConnectDirect = manager::connectDirect,
                 onPair = manager::pair,

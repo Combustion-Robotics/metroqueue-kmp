@@ -7,6 +7,7 @@ import com.metrolist.shared.db.entities.PlaylistEntity
 import com.metrolist.shared.db.entities.PlaylistSongMap
 import com.metrolist.shared.db.upsertHistorySongs
 import com.metrolist.shared.db.withDatabaseTransaction
+import com.metrolist.shared.deviceconnect.data.DeviceDataDeletions
 import com.metrolist.shared.model.PlaylistItem
 import com.metrolist.shared.model.SongItem
 import com.metrolist.shared.model.canEdit
@@ -678,6 +679,7 @@ suspend fun deleteStoredPlaylist(
             // A successful remote removal can also mean an unlike or a missing playlist.
             if (remoteId == null) database.dao().deleteMixingTransitions(mixingPlaylistKey(mixId))
         }
+        if (remoteId == null && entity != null) DeviceDataDeletions.playlistDeleted(entity.id, mixingPlaylistKey(mixId))
         if (MixedPlaylists.isMixed(mixId)) {
             // Serialize the read-modify-write with playlist menu toggles after deletion commits.
             withContext(NonCancellable + Dispatchers.Main.immediate) { MixedPlaylists.setMixed(mixId, false) }
