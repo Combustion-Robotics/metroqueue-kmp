@@ -110,6 +110,7 @@ internal fun List<SettingsGroupRegistration>.prioritized(page: SettingsPageId): 
                         "persistentShuffle",
                         "legacyShuffle",
                         "addToQueueBeforeUpcoming",
+                        "newRadioAfterAddedSongs",
                         "preventDuplicates",
                     )
                 }
