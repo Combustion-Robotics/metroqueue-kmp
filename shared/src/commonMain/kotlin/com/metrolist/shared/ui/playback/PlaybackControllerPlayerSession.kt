@@ -333,6 +333,13 @@ class PlaybackControllerPlayerSession(
         return true
     }
 
+    override fun requestMixingAnalysis(
+        songs: List<SongItem>,
+        playlistId: String,
+    ) {
+        controller.mixingHost?.requestAnalysis(playlistId, songs)
+    }
+
     override fun onSongDisliked(songId: String) {
         val song = controller.state.value.currentSong
         if (song?.id == songId) skipToNext()

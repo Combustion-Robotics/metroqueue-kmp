@@ -12,11 +12,6 @@ import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.filter
 
-/** Beat-matched song transitions. */
-expect object Automix {
-    val isSupported: Boolean
-}
-
 internal enum class AnalysisWait { WIFI, HEAT, FAILED }
 
 internal object AnalysisStatus {

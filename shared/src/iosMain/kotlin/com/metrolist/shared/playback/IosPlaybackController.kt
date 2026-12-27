@@ -48,8 +48,11 @@ import com.metrolist.shared.model.buildRadioQueueRecommendations
 import com.metrolist.shared.model.canSwitchToMusicVideo
 import com.metrolist.shared.model.isPodcast
 import com.metrolist.shared.model.isVideoSong
+import com.metrolist.shared.model.playlistOccurrenceIdentity
 import com.metrolist.shared.model.selectRadioQueueChip
 import com.metrolist.shared.playback.QUEUE_SOURCE_AUTO_MIX
+import com.metrolist.shared.playback.automix.Automix
+import com.metrolist.shared.playback.automix.IosQueueMixing
 import com.metrolist.shared.playback.sponsorblock.observeSponsorBlockSkipping
 import com.metrolist.shared.scrobble.ScrobbleManager
 import com.metrolist.shared.settings.ResumeOnOpenMode
@@ -58,6 +61,8 @@ import com.metrolist.shared.state.GlobalYouTubeRepository
 import com.metrolist.shared.state.PodcastLibrary
 import com.metrolist.shared.state.PodcastPlaybackProgress
 import com.metrolist.shared.storage.IosAudioDownloadManager
+import com.metrolist.shared.storage.IosMixSources
+import com.metrolist.shared.ui.mixing.MixingHost
 import com.metrolist.shared.ui.playback.PlaybackController
 import com.metrolist.shared.ui.playback.PlaybackError
 import com.metrolist.shared.ui.playback.PlaybackUiState
@@ -84,6 +89,7 @@ import kotlinx.coroutines.async
 import kotlinx.coroutines.awaitCancellation
 import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.currentCoroutineContext
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.FlowCollector
@@ -108,6 +114,7 @@ import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
+import kotlinx.coroutines.withTimeoutOrNull
 import kotlinx.coroutines.yield
 import kotlinx.datetime.TimeZone
 import kotlinx.datetime.toLocalDateTime
@@ -138,6 +145,10 @@ import kotlin.time.TimeMark
 import kotlin.time.TimeSource
 
 private const val SUGGESTION_PREPARE_LEAD_MS = 10_000L
+
+// A blend starts up to half a minute before the end, and rendering it takes a while.
+private const val MIX_SUGGESTION_LEAD_MS = 75_000L
+private const val MIX_PREVIEW_PAUSE_MS = 3_000L
 
 private class PromotedSuggestion(
     val playbackInstanceId: Long,
@@ -406,8 +417,11 @@ internal class IosPlaybackController(
                     val needsLoad =
                         trackChanged || player.currentSong.value?.id != song.id ||
                             player.currentPlaybackResource.value == null || player.loadError.value != null || pendingPlayback.value != null
+                    val mixingOrigin = mixing.origin.takeIf { playback.keepsOrderOf(connectedQueue()) }
+                    mixing.origin = mixingOrigin
                     if (needsLoad) {
                         clearRadioState()
+                        mixing.origin = mixingOrigin
                         requestPlayback(
                             song,
                             playback.queue.displayedItems,
@@ -479,7 +493,9 @@ internal class IosPlaybackController(
                             controllerPlayback.value
                         }
                     if (playback == null && previous != null) {
+                        val mixingOrigin = mixing.origin.takeIf { previous.keepsOrderOf(player.queueSnapshot()) }
                         if (!wasProvisional) clearRadioState()
+                        mixing.origin = mixingOrigin
                         val song = previous.queue.displayedItems.getOrNull(previous.queue.currentIndex)
                         player.editQueue { restore(previous.queue) }
                         pendingPlayback.value =
@@ -1029,8 +1045,36 @@ internal class IosPlaybackController(
     private var queuedContinuePlayback: Job? = null
     internal var isLocalPlaybackOwner: () -> Boolean = { !castOwnsPlayback && !deviceConnectOwnsPlayback }
 
+    private val mixSources =
+        IosMixSources(audioStorage, iosOpusRemuxSupported, player::loadedResource) { song ->
+            withContext(Dispatchers.Main) { resolveAudioResource(song) }
+        }
+    private val mixing =
+        IosQueueMixing(player, database, scope, mixSources) {
+            when {
+                guestLocked -> {
+                    false
+                }
+
+                isFollowingDeviceConnect.value || castOwnsPlayback || !wantsPlayback -> {
+                    true
+                }
+
+                else -> {
+                    togglePlayPause()
+                    val _ = withTimeoutOrNull(MIX_PREVIEW_PAUSE_MS) { while (wantsPlayback) delay(50L) }
+                    !wantsPlayback
+                }
+            }
+        }
+    override val mixingHost: MixingHost? get() = mixing.takeIf { Automix.isSupported }
+
+    /** Whether a suggested song joins the queue before the current one ends, so the two can overlap. */
+    private val overlapsSuggestions: Boolean get() = Settings.shared.crossfadeEnabled || mixing.mixesEveryQueue
+
     init {
         player.playbackCache = audioStorage?.playbackCache
+        mixing.start()
         player.canResumeOnBluetoothConnect = {
             scope.isActive && !guestLocked && isLocalPlaybackOwner() &&
                 presentationState.value.castState.status == CastConnectionStatus.DISCONNECTED &&
@@ -1568,7 +1612,9 @@ internal class IosPlaybackController(
                         }
                     val nextQueueIndex = if (nextIndex <= queue.lastIndex) nextIndex else 0
                     val playbackInstanceId = instance ?: return@collect
-                    val nextSongKey = nextSong?.let { "$playbackInstanceId:$outgoingIndex:$nextQueueIndex:${it.id}" }
+                    val currentSong = queueState.currentSong
+                    val mixId = nextSong?.let { mixing.mixIdOf(isShuffled.value, currentSong, it) }
+                    val nextSongKey = nextSong?.let { "$playbackInstanceId:$outgoingIndex:$nextQueueIndex:${it.id}:$mixId" }
                     if (nextSong != null && (nextQueuedSong == null || nextQueueIndex != presentationState.value.currentQueueIndex) &&
                         nextSongKey != preResolveKey
                     ) {
@@ -1594,8 +1640,9 @@ internal class IosPlaybackController(
                                         // Queue the suggestion just before the crossfade window so it can be prepared
                                         // and faded into. Earlier promotion would show an unplayed recommendation in the queue,
                                         // but AirPlay buffers so far ahead that the fade needs the song as early as possible.
+                                        if (mixId != null) mixing.analyze(mixId, listOfNotNull(currentSong, nextSong))
                                         combine(player.currentPosition, player.duration) { position, duration ->
-                                            Settings.shared.crossfadeEnabled && duration > 0L &&
+                                            overlapsSuggestions && duration > 0L &&
                                                 (player.airPlayRoute || duration - position <= suggestionPrepareLeadMs())
                                         }.first { it }
                                         // Waiting can outlive a signed URL; the resolver reuses only fresh cache entries.
@@ -1603,7 +1650,7 @@ internal class IosPlaybackController(
                                         currentCoroutineContext().ensureActive()
                                         if (guestLocked || pendingPlayback.value != null || inListenTogether ||
                                             sleepTimerController.isStopAfterCurrentSong ||
-                                            !Settings.shared.crossfadeEnabled ||
+                                            !overlapsSuggestions ||
                                             repeatMode.value != RepeatMode.OFF ||
                                             (isFiniteQueue && !canAutoLoadMore) ||
                                             player.playbackInstance.value?.first != playbackInstanceId ||
@@ -1624,7 +1671,7 @@ internal class IosPlaybackController(
                                                     PromotedSuggestion(playbackInstanceId, promotedQueue.undoIdentity, key, nextSong)
                                                 }
                                         }
-                                        preResolveKey = "$playbackInstanceId:$expectedIndex:$preparedQueueIndex:${nextSong.id}"
+                                        preResolveKey = "$playbackInstanceId:$expectedIndex:$preparedQueueIndex:${nextSong.id}:$mixId"
                                     }
                                     val wrapsQueue = preparedQueueIndex == 0 && expectedIndex == player.songQueue.value.lastIndex
                                     if (player.playbackInstance.value?.first == playbackInstanceId &&
@@ -1636,7 +1683,8 @@ internal class IosPlaybackController(
                                         repeatMode.value != RepeatMode.ONE &&
                                         (!wrapsQueue || repeatMode.value == RepeatMode.ALL)
                                     ) {
-                                        player.prepareNext(nextSong, resource, preparedQueueIndex)
+                                        player.prepareNext(nextSong, resource, preparedQueueIndex, mixed = mixId != null)
+                                        if (mixId != null && currentSong != null) mixing.follow(mixId, currentSong, nextSong, resource)
                                     }
                                 } catch (error: CancellationException) {
                                     throw error
@@ -1650,12 +1698,12 @@ internal class IosPlaybackController(
         scope.launch {
             combine(
                 snapshotFlow {
-                    Triple(Settings.shared.autoLoadMore, Settings.shared.disableLoadMoreWhenRepeatAll, Settings.shared.crossfadeEnabled)
+                    Triple(Settings.shared.autoLoadMore, Settings.shared.disableLoadMoreWhenRepeatAll, overlapsSuggestions)
                 },
                 repeatMode,
                 player.isCrossfadeReportingActive,
             ) { _, mode, overlapping ->
-                (!Settings.shared.crossfadeEnabled || mode != RepeatMode.OFF || (isFiniteQueue && !canAutoLoadMore)) to overlapping
+                (!overlapsSuggestions || mode != RepeatMode.OFF || (isFiniteQueue && !canAutoLoadMore)) to overlapping
             }.distinctUntilChanged()
                 .collect { (disallowed, overlapping) ->
                     if (disallowed) {
@@ -1975,6 +2023,7 @@ internal class IosPlaybackController(
         index: Int,
         shuffle: Boolean = false,
         title: String? = null,
+        mixingOrigin: String? = null,
     ) {
         if (guestLocked) return
         val songs = queue.ifEmpty { listOf(song) }
@@ -1999,6 +2048,7 @@ internal class IosPlaybackController(
         explicitDeviceRadio = false
         deviceRecommendationsLocked = false
         clearRadioState()
+        mixing.origin = mixingOrigin
         recommendationsSongsOnly = songsOnly
         isFiniteQueue = queue.isNotEmpty()
         val selectedSong =
@@ -2020,6 +2070,23 @@ internal class IosPlaybackController(
         songs: List<SongItem>,
         startIndex: Int,
         queueTitle: String?,
+    ) = playQueue(songs, startIndex, queueTitle, mixingOrigin = null)
+
+    override fun playQueueAtGeneration(
+        expectedGeneration: Long,
+        songs: List<SongItem>,
+        startIndex: Int,
+        queueTitle: String?,
+        mixingOrigin: String?,
+    ) {
+        if (explicitPlaybackGeneration == expectedGeneration) playQueue(songs, startIndex, queueTitle, mixingOrigin)
+    }
+
+    private fun playQueue(
+        songs: List<SongItem>,
+        startIndex: Int,
+        queueTitle: String?,
+        mixingOrigin: String?,
     ) {
         if (guestLocked) return
         if (songs.none { !it.isUnavailable }) return
@@ -2040,7 +2107,7 @@ internal class IosPlaybackController(
         ) {
             return
         }
-        play(seed, songs, songsOnly = false, index = adjustedIndex, title = queueTitle)
+        play(seed, songs, songsOnly = false, index = adjustedIndex, title = queueTitle, mixingOrigin = mixingOrigin)
         this.queueTitle.value = queueTitle
         if (songs.size > 1) activeSong?.let { bootstrapRecommendations(it.id) }
     }
@@ -2560,7 +2627,12 @@ internal class IosPlaybackController(
         savePlaybackState()
     }
 
-    private fun suggestionPrepareLeadMs(): Long = (Settings.shared.crossfadeDuration * 1000f).toLong() + SUGGESTION_PREPARE_LEAD_MS
+    private fun suggestionPrepareLeadMs(): Long =
+        if (mixing.mixesEveryQueue) {
+            MIX_SUGGESTION_LEAD_MS
+        } else {
+            (Settings.shared.crossfadeDuration * 1000f).toLong() + SUGGESTION_PREPARE_LEAD_MS
+        }
 
     private fun revokePromotedSuggestion(restoreToSuggestions: Boolean = true) {
         val promoted = promotedSuggestion ?: return
@@ -2733,6 +2805,7 @@ internal class IosPlaybackController(
         to: Int,
     ) {
         if (!guestLocked && !interceptDeviceCommand(DcPlaybackCommand(DcPlaybackAction.MOVE, index = from, toIndex = to))) {
+            if (from != to) mixing.origin = null
             editQueue { move(from, to) }
         }
     }
@@ -2740,6 +2813,7 @@ internal class IosPlaybackController(
     override fun reorderQueue(order: List<Int>): Boolean {
         if (guestLocked) return false
         if (interceptDeviceCommand(DcPlaybackCommand(DcPlaybackAction.REORDER, order = order))) return true
+        if (order.indices.any { order[it] != it }) mixing.origin = null
         editQueue { reorder(order) }
         return true
     }
@@ -2748,7 +2822,9 @@ internal class IosPlaybackController(
         if (!guestLocked &&
             !interceptDeviceCommand(DcPlaybackCommand(DcPlaybackAction.SHUFFLE, enabled = !presentationState.value.isShuffled))
         ) {
-            editQueue { toggleShuffle(legacyShuffle = Settings.shared.useLegacyShuffle) }
+            val legacy = Settings.shared.useLegacyShuffle
+            if (!legacy && isShuffled.value) mixing.beforeUnshuffle(pendingPlayback.value?.queueSnapshot ?: player.queueSnapshot())
+            editQueue { toggleShuffle(legacyShuffle = legacy) }
         }
     }
 
@@ -2807,6 +2883,7 @@ internal class IosPlaybackController(
         currentRadioPlaylistId = null
         currentRadioParams = null
         isFiniteQueue = false
+        mixing.origin = null
         radioContinuation = null
         deferredRadioBootstrap = false
         queueTitle.value = null
@@ -3181,6 +3258,7 @@ internal class IosPlaybackController(
             failedResource?.videoId == song.id && failedResource === failedCaptureResource &&
                 player.audioCaptureFailure?.category?.let(PlaybackRecoveryPolicy::requiresFreshUrl) == true
         player.suspendForQueueTransition(song.id)
+        mixing.updatePlayer()
         val snapshot = pendingQueue.snapshot()
         backwardDestination = if (backward) snapshot.displayedEntryKeys?.getOrNull(snapshot.currentIndex) else null
         pendingPlayback.value =
@@ -3605,6 +3683,7 @@ internal class IosPlaybackController(
                 radioPlaylistId = currentRadioPlaylistId.takeIf { remote == null },
                 radioParams = currentRadioParams.takeIf { remote == null },
                 radioQueueFinite = remote?.finite ?: isFiniteQueue,
+                mixingOrigin = mixing.origin.takeUnless { remote != null || queue.isShuffled || explicitDeviceRadio },
                 wasPlaying =
                     if (remote !=
                         null
@@ -3784,6 +3863,7 @@ internal class IosPlaybackController(
             this.currentRadioParams = radioParams
             isFiniteQueue = jsonElement["radioQueueFinite"]?.jsonPrimitive?.booleanOrNull ?: (queueSnapshot.displayedItems.size > 1)
             setQueueSource(qTitle, jsonElement["explicitRadioQueue"]?.jsonPrimitive?.booleanOrNull ?: false)
+            mixing.origin = jsonElement["mixingOrigin"]?.jsonPrimitive?.contentOrNull
             val rememberModes = Settings.shared.rememberShuffleAndRepeat
             repeatMode.value = if (rememberModes) repMode else RepeatMode.OFF
             player.restoreQueue(queueSnapshot.forRestore(rememberModes))
@@ -3813,6 +3893,17 @@ internal class IosPlaybackController(
         }
     }
 }
+
+// Device Connect drops transient playlist ids. The origin holds only for the same songs in the same order.
+private fun DcLocalPlaybackState.keepsOrderOf(local: MusicQueueSnapshot): Boolean =
+    !explicitRadioQueue && queue.isShuffled == local.isShuffled && queue.originalIndices == local.originalIndices &&
+        queue.displayedItems.size == local.displayedItems.size &&
+        queue.displayedItems.indices.all {
+            val before = local.displayedItems[it]
+            val after = queue.displayedItems[it]
+            before.id == after.id && before.queueSourceTitle == after.queueSourceTitle &&
+                before.playlistOccurrenceIdentity() == after.playlistOccurrenceIdentity()
+        }
 
 private fun logIosPlaybackError(
     message: String,

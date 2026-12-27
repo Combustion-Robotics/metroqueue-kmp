@@ -5,6 +5,7 @@
 
 package com.metrolist.shared.deviceconnect.data
 
+import androidx.compose.runtime.snapshotFlow
 import com.metrolist.shared.db.MusicDatabase
 import com.metrolist.shared.db.entities.MixingTransitionEntity
 import com.metrolist.shared.db.entities.PlaylistEntity
@@ -20,6 +21,10 @@ import com.metrolist.shared.playback.mixingPlaylistKey
 import com.metrolist.shared.playlist.PlaylistChanges
 import com.metrolist.shared.playlist.playlistAddMutex
 import com.metrolist.shared.settings.MixedPlaylists
+import com.metrolist.shared.settings.Settings
+import com.metrolist.shared.storage.DownloadedPlaylists
+import com.metrolist.shared.vibe.CustomVibes
+import com.metrolist.shared.vibe.Vibe
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.flow.Flow
@@ -62,31 +67,60 @@ private val SyncedTransition.isValid: Boolean
 internal class DeviceDataSnapshot(
     val playlists: Map<String, PlaylistEntity>,
     val transitions: Map<String, MixingTransitionEntity>,
+    val vibes: Map<String, Vibe>,
+    val settings: Map<String, SyncedSettingValue>,
     val deleted: DeviceDataVersions,
+    /** YouTube playlist ids by the id of the stored playlist, which it keeps when a local one is uploaded. */
+    private val youTubeIds: Map<String, String>,
 ) {
     val versions =
         DeviceDataVersions(
             playlists = playlists.mapValues { it.value.updatedAtMs },
             transitions = transitions.mapValues { it.value.updatedAt },
+            vibes = vibes.mapValues { it.value.updatedAt },
+            settings = settings.mapValues { it.value.updatedAt },
         )
+
+    fun deletionMessage(
+        deleted: DeviceDataVersions,
+        versions: DeviceDataVersions? = null,
+    ) = DeviceDataMessage(versions = versions, deleted = deleted, uploaded = youTubeIds.filterKeys { it in deleted.playlists })
 }
 
-/** Reads and changes the playlists and transitions that Device Connect syncs. */
+/** A local playlist that became the YouTube playlist [remoteId]. */
+private class UploadedPlaylist(
+    val id: String,
+    val oldMixId: String,
+    val remoteId: String,
+)
+
+/** Reads and changes the data that Device Connect syncs. */
 internal class DeviceDataStore(
     private val database: MusicDatabase,
 ) {
     private val dao get() = database.dao()
+    val history = DevicePlayHistory(database)
 
-    fun changes(): Flow<Unit> = combine(dao.allPlaylists(), dao.allMixingTransitions()) { _, _ -> }
+    fun changes(): Flow<Unit> =
+        combine(
+            dao.allPlaylists(),
+            dao.allMixingTransitions(),
+            dao.eventCount(),
+            snapshotFlow { Settings.shared.customVibesJson to DeviceSettingsSync.values() },
+        ) { _, _, _, _ -> }
 
     suspend fun snapshot(): DeviceDataSnapshot {
         // Read before the rows: a deletion is recorded only after its row is gone.
         val deleted = DeviceDataDeletions.read()
+        val (synced, others) = dao.allPlaylistEntities().partition { it.isSynced }
         val snapshot =
             DeviceDataSnapshot(
-                playlists = dao.allPlaylistEntities().filter { it.isSynced }.associateBy { it.id },
+                playlists = synced.associateBy { it.id },
                 transitions = dao.storedMixingTransitions().associateBy { transitionKey(it.playlistId, it.fromSongId, it.toSongId) },
+                vibes = Settings.shared.customVibes.associateBy { it.id },
+                settings = DeviceSettingsSync.read().filterValues { it.updatedAt > 0 },
                 deleted = deleted,
+                youTubeIds = others.mapNotNull { playlist -> playlist.browseId?.let { playlist.id to it } }.toMap(),
             )
         return if (reviveRestored(snapshot)) snapshot() else snapshot
     }
@@ -110,6 +144,15 @@ internal class DeviceDataStore(
             dao.upsert(transition.copy(updatedAt = maxOf(now, deletedAt + 1)))
             revived = true
         }
+        val restoredVibes =
+            snapshot.vibes.values.mapNotNull { vibe ->
+                val deletedAt = snapshot.deleted.vibes[vibe.id]?.takeIf { it >= vibe.updatedAt } ?: return@mapNotNull null
+                vibe.copy(updatedAt = maxOf(now, deletedAt + 1))
+            }
+        if (restoredVibes.isNotEmpty()) {
+            withContext(Dispatchers.Main) { CustomVibes.replace(restoredVibes, emptySet()) }
+            revived = true
+        }
         return revived
     }
 
@@ -128,10 +171,14 @@ internal class DeviceDataStore(
         )
     }
 
-    /** Merges what another device sent. */
-    suspend fun apply(message: DeviceDataMessage) {
+    /** Merges what [deviceId] sent. */
+    suspend fun apply(
+        deviceId: String,
+        message: DeviceDataMessage,
+    ) {
         val changedPlaylists = mutableSetOf<String>()
         val deletedMixes = mutableSetOf<String>()
+        val uploads = mutableListOf<UploadedPlaylist>()
         val changedTransitions = mutableListOf<MixingTransitionEntity>()
         // Finishing also reports the changes, so closing Device Connect must not split the two.
         withContext(NonCancellable) {
@@ -153,9 +200,16 @@ internal class DeviceDataStore(
                         )
                     playlists.delete.forEach { id ->
                         val entity = stored.getValue(id)
-                        dao.clearPlaylist(id)
-                        dao.delete(entity)
-                        deletedMixes += entity.browseId ?: id
+                        val remoteId = message.uploaded[id]?.let(::mixingPlaylistKey)?.takeIf { it.isNotBlank() }
+                        if (remoteId == null) {
+                            dao.clearPlaylist(id)
+                            dao.delete(entity)
+                            deletedMixes += entity.browseId ?: id
+                        } else {
+                            changedPlaylists += linkUploaded(entity, remoteId, deleted.playlists.getValue(id))
+                            changedTransitions += moveTransitions(id, remoteId)
+                            uploads += UploadedPlaylist(id, entity.browseId ?: id, remoteId)
+                        }
                     }
                     playlists.store.forEach { store(stored[it], received.getValue(it)) }
                     changedPlaylists += playlists.delete + playlists.store
@@ -181,18 +235,108 @@ internal class DeviceDataStore(
                     }
                 }
             }
+            applyVibes(message)
+            if (message.settings.isNotEmpty()) withContext(Dispatchers.Main) { DeviceSettingsSync.apply(message.settings) }
+            message.history?.let { history.store(deviceId, it) }
             // After the rows, like every deletion.
             DeviceDataDeletions.add(message.deleted)
 
             deletedMixes.filter(MixedPlaylists::isMixed).takeIf { it.isNotEmpty() }?.let { mixes ->
                 withContext(Dispatchers.Main) { mixes.forEach { MixedPlaylists.setMixed(it, false) } }
             }
+            if (uploads.isNotEmpty()) withContext(Dispatchers.Main) { uploads.forEach(::moveSettings) }
             changedPlaylists.forEach { PlaylistChanges.notifyChanged(it) }
             changedTransitions.forEach { transition ->
                 setOf(mixingPlaylistKey(transition.playlistId), ANY_QUEUE_MIX).forEach { playlistKey ->
                     MixingTransitionChanges.notifyChanged(playlistKey, transition.fromSongId, transition.toSongId)
                 }
             }
+        }
+    }
+
+    private suspend fun applyVibes(message: DeviceDataMessage) {
+        val received = message.readableVibes().associateBy { it.id }
+        if (received.isEmpty() && message.deleted.vibes.isEmpty()) return
+        val deleted = DeviceDataDeletions.read().latest(message.deleted)
+        // The editor saves on the main thread too.
+        withContext(Dispatchers.Main) {
+            val merge =
+                mergeDeviceData(
+                    Settings.shared.customVibes.associate { it.id to it.updatedAt },
+                    received.mapValues { it.value.updatedAt },
+                    deleted.vibes::get,
+                )
+            if (merge.store.isNotEmpty() || merge.delete.isNotEmpty()) {
+                CustomVibes.replace(merge.store.map(received::getValue), merge.delete)
+            }
+        }
+    }
+
+    /**
+     * Turns the local copy into the YouTube playlist that another device uploaded it to, and returns the ids of the
+     * changed playlists. Device files are not on YouTube, so they move to a local playlist of their own.
+     */
+    private suspend fun linkUploaded(
+        entity: PlaylistEntity,
+        remoteId: String,
+        uploadedAt: Long,
+    ): Set<String> {
+        val rows = dao.playlistSongMaps(entity.id, Int.MIN_VALUE)
+        val songs = dao.getSongsByIds(rows.map { it.songId }).associate { it.id to it.toSongItem() }
+        val (shared, files) = rows.partition { songs[it.songId]?.isDeviceConnectShareable != false }
+        // A library sync may already have stored the YouTube playlist as one of its own. Its songs are newer.
+        val others = dao.findRemotePlaylistEntities(remoteId).filter { it.id != entity.id }
+        val known = others.firstOrNull()
+        val linkedRows = known?.let { dao.playlistSongMaps(it.id, Int.MIN_VALUE) }.orEmpty().ifEmpty { shared }
+        (others + entity).forEach { dao.clearPlaylist(it.id) }
+        others.forEach { dao.delete(it) }
+        dao.upsert(
+            (known?.copy(id = entity.id, createdAt = entity.createdAt, importSourceId = entity.importSourceId) ?: entity).copy(
+                browseId = remoteId,
+                isLocal = false,
+                isAutoSync = true,
+                remoteSongCount = linkedRows.size,
+                lastUpdateTime = uploadedAt.toUtcDateTime(),
+            ),
+        )
+        linkedRows.forEachIndexed { index, row -> dao.insert(row.copy(playlistId = entity.id, position = index)) }
+        val filesPlaylist =
+            files.takeIf { it.isNotEmpty() }?.let { PlaylistEntity(name = entity.name, isLocal = true, remoteSongCount = it.size) }
+        if (filesPlaylist != null) {
+            dao.upsert(filesPlaylist)
+            files.forEachIndexed { index, row -> dao.insert(row.copy(playlistId = filesPlaylist.id, position = index)) }
+        }
+        database.speedDialDao().let { pins ->
+            pins.getAllOnce().firstOrNull { it.id == entity.id }?.let { pin ->
+                pins.delete(pin.id)
+                pins.insert(pin.copy(id = remoteId, type = "PLAYLIST"))
+            }
+        }
+        return setOfNotNull(entity.id, remoteId, filesPlaylist?.id)
+    }
+
+    /** The recorded deletion removes the ones under the old id. */
+    private suspend fun moveTransitions(
+        id: String,
+        remoteId: String,
+    ): List<MixingTransitionEntity> {
+        val stored = dao.storedMixingTransitions()
+        val known = stored.filter { it.playlistId == remoteId }.associateBy { it.fromSongId to it.toSongId }
+        return stored
+            .filter { it.playlistId == id && it.updatedAt > (known[it.fromSongId to it.toSongId]?.updatedAt ?: Long.MIN_VALUE) }
+            .map { it.copy(playlistId = remoteId) }
+            .onEach { dao.upsert(it) }
+    }
+
+    /** Mix and automatic downloads are stored by the YouTube id from now on. */
+    private fun moveSettings(upload: UploadedPlaylist) {
+        if (MixedPlaylists.isMixed(upload.oldMixId)) {
+            MixedPlaylists.setMixed(upload.remoteId, true)
+            if (upload.oldMixId == upload.id) MixedPlaylists.setMixed(upload.id, false)
+        }
+        if (DownloadedPlaylists.contains(upload.id)) {
+            DownloadedPlaylists.track(upload.remoteId)
+            DownloadedPlaylists.stop(upload.id)
         }
     }
 
@@ -231,7 +375,7 @@ internal class DeviceDataStore(
 private fun String?.orDeviceImage(current: String?): String? = this?.takeIf { it.isWebUrl() } ?: current?.takeUnless { it.isWebUrl() }
 
 /** Without what only means something to this device or account. */
-private fun SongItem.forOtherDevice(): SongItem =
+internal fun SongItem.forOtherDevice(): SongItem =
     copy(
         thumbnail = thumbnail?.takeIf { it.isWebUrl() },
         endpointParams = null,

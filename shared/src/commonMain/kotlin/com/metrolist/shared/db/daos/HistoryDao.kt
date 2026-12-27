@@ -205,6 +205,28 @@ interface HistoryDao {
     )
     suspend fun historyTokens(ids: List<Long>): List<String>
 
+    @Query("SELECT * FROM history_provenance WHERE source = :source LIMIT 1")
+    suspend fun historyProvenanceOf(source: String): HistoryProvenance?
+
+    @Query("SELECT * FROM history_provenance WHERE eventId IN (:eventIds) AND source GLOB :sourcePattern")
+    suspend fun historyProvenances(
+        eventIds: List<Long>,
+        sourcePattern: String,
+    ): List<HistoryProvenance>
+
+    @Query("DELETE FROM history_provenance WHERE source = :source")
+    suspend fun deleteHistoryProvenanceOf(source: String)
+
+    @Query("SELECT * FROM event WHERE id = :id")
+    suspend fun historyEvent(id: Long): Event?
+
+    /** Newest first. */
+    @Query("SELECT * FROM event WHERE source != 'YOUTUBE' AND id > :afterId ORDER BY id DESC LIMIT :limit")
+    suspend fun localEventsAfter(
+        afterId: Long,
+        limit: Int,
+    ): List<Event>
+
     @Query("SELECT id FROM event WHERE remoteFeedbackToken = :token LIMIT 1")
     suspend fun eventIdForToken(token: String): Long?
 

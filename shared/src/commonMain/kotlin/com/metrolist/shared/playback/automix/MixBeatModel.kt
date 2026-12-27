@@ -2,8 +2,6 @@ package com.metrolist.shared.playback.automix
 
 import org.metrolist.beatweave.learned.BeatThisBackend
 import org.metrolist.beatweave.learned.BeatThisLogits
-import java.nio.ByteBuffer
-import java.nio.ByteOrder
 import kotlin.math.cos
 import kotlin.math.pow
 import kotlin.math.sin
@@ -48,6 +46,29 @@ private class Arena(
     }
 }
 
+/** Reads the little-endian numbers of the model file. */
+private class ModelReader(
+    private val file: ByteArray,
+) {
+    private var position = 0
+
+    fun get(): Byte = file[position++]
+
+    fun getInt(): Int {
+        val value = file.getIntLittleEndian(position)
+        position += Int.SIZE_BYTES
+        return value
+    }
+
+    fun getFloat() = Float.fromBits(getInt())
+
+    fun hasRemaining() = position < file.size
+}
+
+private fun ByteArray.getIntLittleEndian(offset: Int): Int =
+    (this[offset].toInt() and 0xff) or (this[offset + 1].toInt() and 0xff shl 8) or
+        (this[offset + 2].toInt() and 0xff shl 16) or (this[offset + 3].toInt() shl 24)
+
 /**
  * Metrolist's beat and downbeat model. `docs/mix-model.md` describes the layers, the training and the file format.
  *
@@ -59,7 +80,7 @@ internal class MixBeatModel(
     file: ByteArray,
     override val modelId: String,
 ) : BeatThisBackend {
-    private val data = ByteBuffer.wrap(file).order(ByteOrder.LITTLE_ENDIAN).also { require(it.getInt() == MAGIC) { "Unknown model" } }
+    private val data = ModelReader(file).also { require(it.getInt() == MAGIC) { "Unknown model" } }
     private val channels = IntArray(3) { data.getInt() }
     private val features = data.getInt()
     private val width = data.getInt()

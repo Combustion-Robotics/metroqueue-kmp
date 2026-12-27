@@ -191,7 +191,5 @@
 -dontwarn java.lang.invoke.MethodHandle
 -dontwarn org.codehaus.mojo.animal_sniffer.**
 -dontwarn tomp2p.opuswrapper.**
-# BeatWeave's own ONNX backend stays unused; Mix runs MixBeatModel instead.
--dontwarn ai.onnxruntime.**
 
 -keepattributes Exceptions,InnerClasses,Signature,EnclosingMethod,*Annotation*

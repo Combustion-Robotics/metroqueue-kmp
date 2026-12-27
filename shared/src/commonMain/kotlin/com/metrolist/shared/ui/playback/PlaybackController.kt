@@ -13,6 +13,7 @@ import com.metrolist.shared.playback.MusicQueueState
 import com.metrolist.shared.playback.PlaybackSeekSource
 import com.metrolist.shared.playback.QueueRemoval
 import com.metrolist.shared.playback.SleepTimerState
+import com.metrolist.shared.ui.mixing.MixingHost
 import com.metrolist.shared.youtube.playback.PlaybackResource
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.StateFlow
@@ -145,7 +146,7 @@ interface PlaybackController {
         play(song, songs)
     }
 
-    /** [mixingOrigin] is the playlist whose Mix applies to the queue. Only desktop passes it on; Android screens call PlayerConnection. */
+    /** [mixingOrigin] is the playlist whose Mix applies to the queue. Desktop and iOS pass it on; Android screens call PlayerConnection. */
     fun playQueueAtGeneration(
         expectedGeneration: Long,
         songs: List<SongItem>,
@@ -184,6 +185,9 @@ interface PlaybackController {
     }
 
     fun togglePlayPause()
+
+    /** Null where the shared playlist screens cannot mix songs. */
+    val mixingHost: MixingHost? get() = null
 
     /** Whether playback should be running, which stays true while a track loads, unlike [PlaybackUiState.isPlaying]. */
     val wantsPlayback: Boolean get() = state.value.isPlaying
