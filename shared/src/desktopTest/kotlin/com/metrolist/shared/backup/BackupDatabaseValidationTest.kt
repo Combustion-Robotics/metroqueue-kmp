@@ -78,6 +78,8 @@ class BackupDatabaseValidationTest {
                         backup = driver.open(backup.path).use(::readBackupDatabaseInfo),
                         manifest = BackupManifest(platform = BackupPlatform.IOS, databaseVersion = version),
                         currentIdentityHash = currentIdentityHash,
+                        metroQueueTransitions =
+                            """{"transitions":[{"fromId":"song","toId":"next","durationMs":8000,"incomingStartMs":1500,"updatedAt":7}]}""",
                         convertLegacy = { legacyVersion ->
                             assertTrue(version < DATABASE_VERSION, "A backup of the current schema must not need conversion")
                             val converted = directory.resolve("converted-$version.db")
@@ -106,6 +108,9 @@ class BackupDatabaseValidationTest {
                                 .map { it.song.id },
                         )
                         assertEquals(1, restored.dao().eventCount().first())
+                        // The backup leaves the end open, so it comes from the restored song's 240 seconds.
+                        val transition = restored.dao().latestMixingTransition("song", "next")
+                        assertEquals(listOf(232_000L, 1_500L, 7L), transition?.run { listOf(outgoingStartMs, incomingStartMs, updatedAt) })
                         assertEquals(false, restored.dao().historyImportEnabled())
                     } finally {
                         restored.close()
