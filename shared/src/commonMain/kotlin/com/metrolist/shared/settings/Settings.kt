@@ -101,6 +101,7 @@ import com.metrolist.shared.constants.DeviceConnectDefaultDeviceIdKey
 import com.metrolist.shared.constants.DeviceConnectDeletionsJsonKey
 import com.metrolist.shared.constants.DeviceConnectExperimentalEnabledKey
 import com.metrolist.shared.constants.DeviceConnectServerPortKey
+import com.metrolist.shared.constants.DeviceConnectSettingTimesJsonKey
 import com.metrolist.shared.constants.DeviceConnectSyncDataKey
 import com.metrolist.shared.constants.DevtoolsBenchmarkClientsKey
 import com.metrolist.shared.constants.DevtoolsPlaybackClientKey
@@ -962,6 +963,7 @@ class Settings(
     var deviceConnectServerPort by preference(DeviceConnectServerPortKey, 0)
     var deviceConnectSyncData by preference(DeviceConnectSyncDataKey, true)
     var deviceConnectDeletionsJson by preference(DeviceConnectDeletionsJsonKey, "")
+    var deviceConnectSettingTimesJson by preference(DeviceConnectSettingTimesJsonKey, "")
     var sendspinCredentials by preference(SendspinCredentialsKey, "")
 
     var discordVoiceBotEnabled by preference(DiscordVoiceBotEnabledKey, false)
@@ -1725,6 +1727,7 @@ class Settings(
                     DiscordVoiceBotEnabledKey,
                     DeviceConnectSyncDataKey,
                     DeviceConnectDeletionsJsonKey,
+                    DeviceConnectSettingTimesJsonKey,
                     RemoteApiEnabledKey,
                     RemoteApiMcpEnabledKey,
                     RemoteApiAllowNetworkKey,

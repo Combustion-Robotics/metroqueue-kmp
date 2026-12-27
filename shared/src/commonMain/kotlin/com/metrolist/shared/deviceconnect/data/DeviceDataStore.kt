@@ -68,6 +68,7 @@ internal class DeviceDataSnapshot(
     val playlists: Map<String, PlaylistEntity>,
     val transitions: Map<String, MixingTransitionEntity>,
     val vibes: Map<String, Vibe>,
+    val settings: Map<String, SyncedSettingValue>,
     val deleted: DeviceDataVersions,
     /** YouTube playlist ids by the id of the stored playlist, which it keeps when a local one is uploaded. */
     private val youTubeIds: Map<String, String>,
@@ -77,6 +78,7 @@ internal class DeviceDataSnapshot(
             playlists = playlists.mapValues { it.value.updatedAtMs },
             transitions = transitions.mapValues { it.value.updatedAt },
             vibes = vibes.mapValues { it.value.updatedAt },
+            settings = settings.mapValues { it.value.updatedAt },
         )
 
     fun deletionMessage(
@@ -92,14 +94,20 @@ private class UploadedPlaylist(
     val remoteId: String,
 )
 
-/** Reads and changes the playlists, transitions and vibes that Device Connect syncs. */
+/** Reads and changes the data that Device Connect syncs. */
 internal class DeviceDataStore(
     private val database: MusicDatabase,
 ) {
     private val dao get() = database.dao()
+    val history = DevicePlayHistory(database)
 
     fun changes(): Flow<Unit> =
-        combine(dao.allPlaylists(), dao.allMixingTransitions(), snapshotFlow { Settings.shared.customVibesJson }) { _, _, _ -> }
+        combine(
+            dao.allPlaylists(),
+            dao.allMixingTransitions(),
+            dao.eventCount(),
+            snapshotFlow { Settings.shared.customVibesJson to DeviceSettingsSync.values() },
+        ) { _, _, _, _ -> }
 
     suspend fun snapshot(): DeviceDataSnapshot {
         // Read before the rows: a deletion is recorded only after its row is gone.
@@ -110,6 +118,7 @@ internal class DeviceDataStore(
                 playlists = synced.associateBy { it.id },
                 transitions = dao.storedMixingTransitions().associateBy { transitionKey(it.playlistId, it.fromSongId, it.toSongId) },
                 vibes = Settings.shared.customVibes.associateBy { it.id },
+                settings = DeviceSettingsSync.read().filterValues { it.updatedAt > 0 },
                 deleted = deleted,
                 youTubeIds = others.mapNotNull { playlist -> playlist.browseId?.let { playlist.id to it } }.toMap(),
             )
@@ -162,8 +171,11 @@ internal class DeviceDataStore(
         )
     }
 
-    /** Merges what another device sent. */
-    suspend fun apply(message: DeviceDataMessage) {
+    /** Merges what [deviceId] sent. */
+    suspend fun apply(
+        deviceId: String,
+        message: DeviceDataMessage,
+    ) {
         val changedPlaylists = mutableSetOf<String>()
         val deletedMixes = mutableSetOf<String>()
         val uploads = mutableListOf<UploadedPlaylist>()
@@ -224,6 +236,8 @@ internal class DeviceDataStore(
                 }
             }
             applyVibes(message)
+            if (message.settings.isNotEmpty()) withContext(Dispatchers.Main) { DeviceSettingsSync.apply(message.settings) }
+            message.history?.let { history.store(deviceId, it) }
             // After the rows, like every deletion.
             DeviceDataDeletions.add(message.deleted)
 
@@ -361,7 +375,7 @@ internal class DeviceDataStore(
 private fun String?.orDeviceImage(current: String?): String? = this?.takeIf { it.isWebUrl() } ?: current?.takeUnless { it.isWebUrl() }
 
 /** Without what only means something to this device or account. */
-private fun SongItem.forOtherDevice(): SongItem =
+internal fun SongItem.forOtherDevice(): SongItem =
     copy(
         thumbnail = thumbnail?.takeIf { it.isWebUrl() },
         endpointParams = null,

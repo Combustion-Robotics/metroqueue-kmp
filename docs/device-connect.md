@@ -84,9 +84,9 @@ A `REPLACE_QUEUE` command carries `recommendationsLocked` to keep a selected-son
 
 iOS Bonjour discovery admits at most 128 queued, resolving or resolved services, starts at most 32 resolvers at once, and starts queued services when a resolver finishes or is removed. The shared manager retains up to 128 unpaired peers without active connections. Paired peers and active sessions are preserved. Removing a peer releases its endpoint metadata, and callbacks from replaced resolvers cannot publish new results.
 
-## Playlists, transitions and vibes
+## Data sync
 
-Paired devices keep local playlists, custom transitions and the user's own vibes equal over the same encrypted link, in `deviceconnect/data/`. "Sync playlists, transitions and vibes" turns it off and is on by default. A device that takes part sends `dataVersion` 1 in its `DEVICE_INFO`. Send `DATA` frames only to peers that do: older versions close the connection on an unknown message type. Later versions of the format may only add optional fields.
+Paired devices keep local playlists, custom transitions, the user's own vibes, play history and a few settings equal over the same encrypted link, in `deviceconnect/data/`. "Sync your data" turns it off and is on by default. A device that takes part sends `dataVersion` 1 in its `DEVICE_INFO`. Send `DATA` frames only to peers that do: older versions close the connection on an unknown message type. Later versions of the format may only add optional fields.
 
 Once both sides support it, each sends the last change time of every item it holds and its recorded deletions, and each answers with the items the other lacks. Later changes follow about two seconds after they are stored. A device passes on what it receives, so two devices that never meet still sync through a third. `DATA` uses the playback chunk format with its own assembler, and playback messages may go between its chunks.
 
@@ -97,6 +97,10 @@ Playlists sync when they are editable and stored on the device, including device
 A local playlist that is uploaded to YouTube keeps its id and gets a `browseId`. Record its old local form with `DeviceDataDeletions.playlistDeleted(id, id)` once the upload is stored. The deletion then goes out with the YouTube id in `uploaded`, and the other devices turn their copy into that YouTube playlist, along with its transitions, pin, Mix and download settings. Device files move to a new local playlist there. A copy that was edited after the upload stays as it is.
 
 Transitions sync for every playlist id, including YouTube playlists. Whether a playlist plays with Mix stays a setting of each device.
+
+Plays sync when a device recorded them itself. YouTube's own history comes from the account. The manifest names the last play the device got from the other side, and only plays stored after it are sent, or the newest 5000 when there is none. Event ids decide this and not times, so plays that arrive late from a third device are passed on too. `history_provenance` holds that last play under `device-mark:<device id>` and the device each received play came from under `device:<device id>`. This keeps plays from being stored twice or returning after they are deleted. Deleting history only affects the device it is done on.
+
+`DeviceSettingsSync` lists the synced settings: Mix in every queue, crossfade, lyrics beat effects, pure black in automatic theme mode, and theme colors. The setting `deviceConnectSettingTimesJson` holds the value and the time of each change. The newer change wins, and a default that was never changed is not sent.
 
 ## Transport and account identity
 
