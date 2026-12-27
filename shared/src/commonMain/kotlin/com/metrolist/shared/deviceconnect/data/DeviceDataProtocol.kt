@@ -16,7 +16,7 @@ import kotlinx.serialization.json.JsonArray
 internal const val DEVICE_DATA_VERSION = 1
 
 /**
- * What one device tells another about its playlists, transitions and vibes. A message may hold any part of them: only the
+ * What one device tells another about its playlists, transitions, vibes, settings and plays. A message may hold any part of them: only the
  * items it names are merged. All times are epoch milliseconds.
  */
 @Serializable
@@ -27,6 +27,10 @@ internal data class DeviceDataMessage(
     val transitions: List<SyncedTransition> = emptyList(),
     /** Raw, so one vibe that this version cannot read doesn't lose the message. */
     val vibes: JsonArray = JsonArray(emptyList()),
+    val settings: Map<String, SyncedSettingValue> = emptyMap(),
+    /** With [versions], the last play the sender got from the receiver. */
+    val lastPlay: PlayMark? = null,
+    val history: SyncedPlays? = null,
     val deleted: DeviceDataVersions = DeviceDataVersions(),
     /** The YouTube playlist ids of the playlists in [deleted] that were uploaded to the account instead. */
     val uploaded: Map<String, String> = emptyMap(),
@@ -34,18 +38,21 @@ internal data class DeviceDataMessage(
     fun readableVibes(): List<Vibe> = if (vibes.isEmpty()) emptyList() else CustomVibes.decode(vibes.toString())
 }
 
-/** Times of the last change, or of the deletion, by playlist id, [transitionKey] and vibe id. */
+/** Times of the last change, or of the deletion, by playlist id, [transitionKey], vibe id and setting name. */
 @Serializable
 internal data class DeviceDataVersions(
     val playlists: Map<String, Long> = emptyMap(),
     val transitions: Map<String, Long> = emptyMap(),
     val vibes: Map<String, Long> = emptyMap(),
+    /** Settings are never deleted. */
+    val settings: Map<String, Long> = emptyMap(),
 ) {
     fun latest(other: DeviceDataVersions) =
         DeviceDataVersions(
             latest(playlists, other.playlists),
             latest(transitions, other.transitions),
             latest(vibes, other.vibes),
+            latest(settings, other.settings),
         )
 
     /** The entries that [other] lacks or knows an older time for. */
@@ -54,6 +61,7 @@ internal data class DeviceDataVersions(
             newerThan(playlists, other.playlists),
             newerThan(transitions, other.transitions),
             newerThan(vibes, other.vibes),
+            newerThan(settings, other.settings),
         )
 
     fun capped(limit: Int) = DeviceDataVersions(newest(playlists, limit), newest(transitions, limit), newest(vibes, limit))
