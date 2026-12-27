@@ -3501,6 +3501,10 @@
     <string name="crossfade_gapless">Disable for gapless albums</string>
     <!-- Translators: Supporting text beneath the crossfade gapless option in the settings. -->
     <string name="crossfade_gapless_desc">Don\u0027t crossfade if the album is gapless</string>
+    <!-- Translators: Setting under Crossfade. Pressing Next blends the two songs for a moment instead of cutting. -->
+    <string name="crossfade_on_skip">Blend when skipping</string>
+    <!-- Translators: Supporting text beneath the "Blend when skipping" setting. -->
+    <string name="crossfade_on_skip_desc">Next fades into the song for one second if it has already loaded</string>
 
     <!-- Romanization Settings -->
     <!-- Translators: Option to show translations included with lyrics. -->
