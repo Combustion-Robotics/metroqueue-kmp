@@ -5,6 +5,7 @@
 
 package com.metrolist.shared.deviceconnect.data
 
+import androidx.compose.runtime.snapshotFlow
 import com.metrolist.shared.db.MusicDatabase
 import com.metrolist.shared.db.entities.MixingTransitionEntity
 import com.metrolist.shared.db.entities.PlaylistEntity
@@ -20,7 +21,10 @@ import com.metrolist.shared.playback.mixingPlaylistKey
 import com.metrolist.shared.playlist.PlaylistChanges
 import com.metrolist.shared.playlist.playlistAddMutex
 import com.metrolist.shared.settings.MixedPlaylists
+import com.metrolist.shared.settings.Settings
 import com.metrolist.shared.storage.DownloadedPlaylists
+import com.metrolist.shared.vibe.CustomVibes
+import com.metrolist.shared.vibe.Vibe
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.flow.Flow
@@ -63,6 +67,7 @@ private val SyncedTransition.isValid: Boolean
 internal class DeviceDataSnapshot(
     val playlists: Map<String, PlaylistEntity>,
     val transitions: Map<String, MixingTransitionEntity>,
+    val vibes: Map<String, Vibe>,
     val deleted: DeviceDataVersions,
     /** YouTube playlist ids by the id of the stored playlist, which it keeps when a local one is uploaded. */
     private val youTubeIds: Map<String, String>,
@@ -71,6 +76,7 @@ internal class DeviceDataSnapshot(
         DeviceDataVersions(
             playlists = playlists.mapValues { it.value.updatedAtMs },
             transitions = transitions.mapValues { it.value.updatedAt },
+            vibes = vibes.mapValues { it.value.updatedAt },
         )
 
     fun deletionMessage(
@@ -86,13 +92,13 @@ private class UploadedPlaylist(
     val remoteId: String,
 )
 
-/** Reads and changes the playlists and transitions that Device Connect syncs. */
+/** Reads and changes the playlists, transitions and vibes that Device Connect syncs. */
 internal class DeviceDataStore(
     private val database: MusicDatabase,
 ) {
     private val dao get() = database.dao()
 
-    fun changes(): Flow<Unit> = combine(dao.allPlaylists(), dao.allMixingTransitions()) { _, _ -> }
+    fun changes(): Flow<Unit> = combine(dao.allPlaylists(), dao.allMixingTransitions(), snapshotFlow { Settings.shared.customVibesJson }) { _, _, _ -> }
 
     suspend fun snapshot(): DeviceDataSnapshot {
         // Read before the rows: a deletion is recorded only after its row is gone.
@@ -102,6 +108,7 @@ internal class DeviceDataStore(
             DeviceDataSnapshot(
                 playlists = synced.associateBy { it.id },
                 transitions = dao.storedMixingTransitions().associateBy { transitionKey(it.playlistId, it.fromSongId, it.toSongId) },
+                vibes = Settings.shared.customVibes.associateBy { it.id },
                 deleted = deleted,
                 youTubeIds = others.mapNotNull { playlist -> playlist.browseId?.let { playlist.id to it } }.toMap(),
             )
@@ -125,6 +132,15 @@ internal class DeviceDataStore(
             val deletedAt = snapshot.deleted.transitionDeletedAt(key) ?: return@forEach
             if (transition.updatedAt > deletedAt) return@forEach
             dao.upsert(transition.copy(updatedAt = maxOf(now, deletedAt + 1)))
+            revived = true
+        }
+        val restoredVibes =
+            snapshot.vibes.values.mapNotNull { vibe ->
+                val deletedAt = snapshot.deleted.vibes[vibe.id]?.takeIf { it >= vibe.updatedAt } ?: return@mapNotNull null
+                vibe.copy(updatedAt = maxOf(now, deletedAt + 1))
+            }
+        if (restoredVibes.isNotEmpty()) {
+            withContext(Dispatchers.Main) { CustomVibes.replace(restoredVibes, emptySet()) }
             revived = true
         }
         return revived
@@ -206,6 +222,7 @@ internal class DeviceDataStore(
                     }
                 }
             }
+            applyVibes(message)
             // After the rows, like every deletion.
             DeviceDataDeletions.add(message.deleted)
 
@@ -218,6 +235,24 @@ internal class DeviceDataStore(
                 setOf(mixingPlaylistKey(transition.playlistId), ANY_QUEUE_MIX).forEach { playlistKey ->
                     MixingTransitionChanges.notifyChanged(playlistKey, transition.fromSongId, transition.toSongId)
                 }
+            }
+        }
+    }
+
+    private suspend fun applyVibes(message: DeviceDataMessage) {
+        val received = message.readableVibes().associateBy { it.id }
+        if (received.isEmpty() && message.deleted.vibes.isEmpty()) return
+        val deleted = DeviceDataDeletions.read().latest(message.deleted)
+        // The editor saves on the main thread too.
+        withContext(Dispatchers.Main) {
+            val merge =
+                mergeDeviceData(
+                    Settings.shared.customVibes.associate { it.id to it.updatedAt },
+                    received.mapValues { it.value.updatedAt },
+                    deleted.vibes::get,
+                )
+            if (merge.store.isNotEmpty() || merge.delete.isNotEmpty()) {
+                CustomVibes.replace(merge.store.map(received::getValue), merge.delete)
             }
         }
     }

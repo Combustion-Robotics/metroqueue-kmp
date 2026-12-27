@@ -10,6 +10,7 @@ import com.metrolist.shared.db.MusicDatabase
 import com.metrolist.shared.db.entities.PlaylistEntity
 import com.metrolist.shared.db.entities.PlaylistSongMap
 import com.metrolist.shared.db.withDatabaseTransaction
+import com.metrolist.shared.deviceconnect.data.DeviceDataDeletions
 import com.metrolist.shared.generated.resources.Res
 import com.metrolist.shared.generated.resources.playlist_upload_leftovers_name
 import com.metrolist.shared.model.PlaylistItem
@@ -179,6 +180,8 @@ private suspend fun uploadLocalPlaylist(
         currentCoroutineContext().ensureActive()
         withContext(NonCancellable) {
             leftoversId = database.linkUploadedPlaylist(entity.id, remoteId, maps, uploader.itemIds, leftoversName)
+            // The other devices then turn their local copy into the YouTube playlist.
+            DeviceDataDeletions.playlistDeleted(entity.id, entity.id)
             linked = PlaylistUploadResult(maps.size - uploader.itemIds.size, leftoversName)
         }
     } catch (error: Exception) {

@@ -16,6 +16,8 @@ import kotlinx.coroutines.Job
 import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.flow.debounce
 import kotlinx.coroutines.launch
+import kotlinx.serialization.json.JsonArray
+import kotlinx.serialization.json.encodeToJsonElement
 import kotlin.time.Duration.Companion.seconds
 
 private const val TAG = "DeviceDataSync"
@@ -23,7 +25,7 @@ private const val TRANSITIONS_PER_MESSAGE = 500
 private val changeDelay = 2.seconds
 
 /**
- * Keeps playlists and transitions equal on connected devices. Both sides start by sending the times of everything they
+ * Keeps playlists, transitions and vibes equal on connected devices. Both sides start by sending the times of everything they
  * hold and answer with what the other lacks, then send each change as it happens.
  */
 internal class DeviceDataSync(
@@ -116,6 +118,7 @@ internal class DeviceDataSync(
                         DeviceDataVersions(
                             playlists = message.playlists.associate { it.id to it.updatedAt },
                             transitions = message.transitions.associate { it.key to it.updatedAt },
+                            vibes = message.readableVibes().associate { it.id to it.updatedAt },
                         ),
                     )
                 store().apply(message)
@@ -166,6 +169,10 @@ internal class DeviceDataSync(
         missing.transitions.keys.chunked(TRANSITIONS_PER_MESSAGE).forEach { keys ->
             val message = DeviceDataMessage(transitions = keys.map { snapshot.transitions.getValue(it).toSynced() })
             if (!send(deviceId, message)) return
+        }
+        if (missing.vibes.isNotEmpty()) {
+            val vibes = missing.vibes.keys.map { DcJson.encodeToJsonElement(snapshot.vibes.getValue(it)) }
+            if (!send(deviceId, DeviceDataMessage(vibes = JsonArray(vibes)))) return
         }
         missing.playlists.keys.forEach { id ->
             if (!send(deviceId, DeviceDataMessage(playlists = listOf(store.load(snapshot.playlists.getValue(id)))))) return

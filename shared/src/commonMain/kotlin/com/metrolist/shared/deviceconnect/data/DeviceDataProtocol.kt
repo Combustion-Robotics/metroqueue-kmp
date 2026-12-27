@@ -7,13 +7,16 @@ package com.metrolist.shared.deviceconnect.data
 
 import com.metrolist.shared.db.entities.MixingTransitionEntity
 import com.metrolist.shared.model.SongItem
+import com.metrolist.shared.vibe.CustomVibes
+import com.metrolist.shared.vibe.Vibe
 import kotlinx.serialization.Serializable
+import kotlinx.serialization.json.JsonArray
 
 /** Advertised in the device info by devices that sync their data. Newer versions may only add optional fields. */
 internal const val DEVICE_DATA_VERSION = 1
 
 /**
- * What one device tells another about its playlists and transitions. A message may hold any part of them: only the
+ * What one device tells another about its playlists, transitions and vibes. A message may hold any part of them: only the
  * items it names are merged. All times are epoch milliseconds.
  */
 @Serializable
@@ -22,26 +25,40 @@ internal data class DeviceDataMessage(
     val versions: DeviceDataVersions? = null,
     val playlists: List<SyncedPlaylist> = emptyList(),
     val transitions: List<SyncedTransition> = emptyList(),
+    /** Raw, so one vibe that this version cannot read doesn't lose the message. */
+    val vibes: JsonArray = JsonArray(emptyList()),
     val deleted: DeviceDataVersions = DeviceDataVersions(),
     /** The YouTube playlist ids of the playlists in [deleted] that were uploaded to the account instead. */
     val uploaded: Map<String, String> = emptyMap(),
-)
+) {
+    fun readableVibes(): List<Vibe> = if (vibes.isEmpty()) emptyList() else CustomVibes.decode(vibes.toString())
+}
 
-/** Times of the last change, or of the deletion, by playlist id and by [transitionKey]. */
+/** Times of the last change, or of the deletion, by playlist id, [transitionKey] and vibe id. */
 @Serializable
 internal data class DeviceDataVersions(
     val playlists: Map<String, Long> = emptyMap(),
     val transitions: Map<String, Long> = emptyMap(),
+    val vibes: Map<String, Long> = emptyMap(),
 ) {
-    fun latest(other: DeviceDataVersions) = DeviceDataVersions(latest(playlists, other.playlists), latest(transitions, other.transitions))
+    fun latest(other: DeviceDataVersions) =
+        DeviceDataVersions(
+            latest(playlists, other.playlists),
+            latest(transitions, other.transitions),
+            latest(vibes, other.vibes),
+        )
 
     /** The entries that [other] lacks or knows an older time for. */
     fun newerThan(other: DeviceDataVersions) =
-        DeviceDataVersions(newerThan(playlists, other.playlists), newerThan(transitions, other.transitions))
+        DeviceDataVersions(
+            newerThan(playlists, other.playlists),
+            newerThan(transitions, other.transitions),
+            newerThan(vibes, other.vibes),
+        )
 
-    fun capped(limit: Int) = DeviceDataVersions(newest(playlists, limit), newest(transitions, limit))
+    fun capped(limit: Int) = DeviceDataVersions(newest(playlists, limit), newest(transitions, limit), newest(vibes, limit))
 
-    fun isEmpty(): Boolean = playlists.isEmpty() && transitions.isEmpty()
+    fun isEmpty(): Boolean = playlists.isEmpty() && transitions.isEmpty() && vibes.isEmpty()
 
     private fun latest(
         first: Map<String, Long>,

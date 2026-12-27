@@ -1,5 +1,6 @@
 package com.metrolist.shared.vibe
 
+import com.metrolist.shared.deviceconnect.data.DeviceDataDeletions
 import com.metrolist.shared.settings.Settings
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonArray
@@ -28,7 +29,22 @@ object CustomVibes {
         store(if (vibes.any { it.id == vibe.id }) vibes.map { if (it.id == vibe.id) vibe else it } else vibes + vibe)
     }
 
-    fun delete(id: String) = store(Settings.shared.customVibes.filterNot { it.id == id })
+    fun delete(id: String) {
+        store(Settings.shared.customVibes.filterNot { it.id == id })
+        DeviceDataDeletions.vibeDeleted(id)
+    }
+
+    /** Takes over what another device changed. */
+    internal fun replace(
+        changed: List<Vibe>,
+        deleted: Set<String>,
+    ) {
+        val replaced = (changed.map { it.id } + deleted).toSet()
+        val byId = changed.associateBy { it.id }
+        val stored = Settings.shared.customVibes
+        val known = stored.mapTo(mutableSetOf()) { it.id }
+        store(stored.mapNotNull { if (it.id in replaced) byId[it.id] else it } + changed.filter { it.id !in known })
+    }
 
     /** Skips single vibes that cannot be read, so one bad entry does not hide the others. */
     fun decode(text: String): List<Vibe> =
