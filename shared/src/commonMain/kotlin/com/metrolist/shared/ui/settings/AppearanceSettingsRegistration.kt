@@ -18,6 +18,8 @@ import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
 import com.metrolist.shared.generated.resources.*
+import com.metrolist.shared.generated.resources.appearance_show_vibes_tab
+import com.metrolist.shared.generated.resources.vibe_mode_desc
 import com.metrolist.shared.settings.AndroidRefreshRateMode
 import com.metrolist.shared.settings.AnimatedCoverResolution
 import com.metrolist.shared.settings.AppLayout
@@ -464,6 +466,14 @@ internal fun SettingsUiRegistryBuilder.registerAppearanceSettings(host: SharedSe
                     settings.showBottomNavLibrary = it
                     settings.defaultOpenTab =
                         normalizeDefaultOpenTab(settings.defaultOpenTab, settings.showBottomNavHome, settings.showBottomNavSearch, it)
+                }
+                if (host.platform == SettingsPlatform.ANDROID) {
+                    switch(
+                        id = "showVibesTab",
+                        title = stringResource(Res.string.appearance_show_vibes_tab),
+                        description = stringResource(Res.string.vibe_mode_desc),
+                        checked = settings.showBottomNavVibes,
+                    ) { settings.showBottomNavVibes = it }
                 }
                 val tabChoices =
                     buildList {

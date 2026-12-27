@@ -103,6 +103,7 @@ import com.metrolist.shared.generated.resources.filter_library
 import com.metrolist.shared.generated.resources.home
 import com.metrolist.shared.generated.resources.menu_history
 import com.metrolist.shared.generated.resources.statistics
+import com.metrolist.shared.generated.resources.vibes
 import com.metrolist.shared.musiclink.parseExternalMusicLink
 import com.metrolist.shared.settings.NavItem
 import com.metrolist.shared.settings.NavigationId
@@ -145,6 +146,7 @@ private fun navIcons(navId: String): Pair<ImageVector, ImageVector> =
         NavigationId.LIBRARY -> MetrolistIcons.Outlined.LibraryMusic to MetrolistIcons.Default.LibraryMusic
         NavigationId.HISTORY -> MetrolistIcons.Outlined.MusicHistory to MetrolistIcons.Filled.MusicHistory
         NavigationId.STATISTICS -> MetrolistIcons.Outlined.SsidChart to MetrolistIcons.Filled.SsidChart
+        NavigationId.VIBES -> MetrolistIcons.Outlined.Landscape to MetrolistIcons.Filled.Landscape
         NavigationId.LISTEN_TOGETHER -> MetrolistIcons.Outlined.Group to MetrolistIcons.Filled.Groups
         else -> MetrolistIcons.Default.QuestionMark to MetrolistIcons.Default.QuestionMark
     }
@@ -179,6 +181,7 @@ private fun DesktopNavigationScaffold(
                     NavigationId.LIBRARY -> Res.string.filter_library
                     NavigationId.HISTORY -> Res.string.menu_history
                     NavigationId.STATISTICS -> Res.string.statistics
+                    NavigationId.VIBES -> Res.string.vibes
                     NavigationId.LISTEN_TOGETHER -> Res.string.desktop_navigation_together
                     else -> return@mapNotNull null
                 }

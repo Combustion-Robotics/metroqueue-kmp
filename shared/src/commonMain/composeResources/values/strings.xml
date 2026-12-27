@@ -6324,4 +6324,92 @@
     <string name="remote_api_revoke">Revoke</string>
     <!-- Translators: %1$s is the name of a client. -->
     <string name="remote_api_revoke_message">%1$s is disconnected and can no longer connect. This cannot be undone.</string>
+    <!-- Vibe mode -->
+    <!-- Translators: Screen and navigation title. A vibe is an animated pixel-art scene shown full screen while music plays. -->
+    <string name="vibes">Vibes</string>
+    <!-- Translators: Player menu action that opens the list of vibes. -->
+    <string name="vibe_mode">Vibe mode</string>
+    <string name="vibe_mode_desc">A cozy full-screen scene for your music</string>
+    <string name="appearance_show_vibes_tab">Show Vibes tab</string>
+    <string name="vibe_create">Create vibe</string>
+    <string name="vibe_edit">Edit vibe</string>
+    <!-- Translators: Content description of the edit button under a vibe. %1$s is the name of the vibe. -->
+    <string name="vibe_edit_named">Edit %1$s</string>
+    <!-- Translators: %1$s is the name of the vibe that is about to be deleted. -->
+    <string name="vibe_delete_confirm">Delete “%1$s”?</string>
+    <!-- Translators: Label of the text field with the name of the vibe. -->
+    <string name="vibe_name">Name</string>
+    <!-- Translators: Section title in the vibe editor for the time of day. -->
+    <string name="vibe_sky">Sky</string>
+    <!-- Translators: Section title in the vibe editor for the landscape. -->
+    <string name="vibe_scene">Scene</string>
+    <!-- Translators: Section title in the vibe editor for what is drawn in front of the landscape. -->
+    <string name="vibe_foreground">Foreground</string>
+    <!-- Translators: Section title in the vibe editor for moving details such as rain or fireflies. -->
+    <string name="vibe_effects">Effects</string>
+    <string name="vibe_snowy">Snowy landscape</string>
+    <!-- Translators: Button in the vibe editor that rearranges the trees, houses and hills at random. -->
+    <string name="vibe_shuffle_scene">Shuffle scene</string>
+    <!-- Translators: Section title in the vibe editor for the music that the vibe starts. -->
+    <string name="vibe_music">Music</string>
+    <string name="vibe_endless_radio">Endless radio</string>
+    <string name="vibe_playlist">Playlist</string>
+    <!-- Translators: Label of the text field with the search that the radio starts from. -->
+    <string name="vibe_radio_seed">Radio from a search</string>
+    <!-- Translators: Label of the text field that searches the library and YouTube Music for a playlist. -->
+    <string name="vibe_search_playlists">Search playlists</string>
+    <!-- Translators: Time of day in a vibe. -->
+    <string name="vibe_sky_dusk">Dusk</string>
+    <!-- Translators: Time of day in a vibe. -->
+    <string name="vibe_sky_sunset">Sunset</string>
+    <!-- Translators: Time of day in a vibe. -->
+    <string name="vibe_sky_day">Day</string>
+    <!-- Translators: Time of day in a vibe. -->
+    <string name="vibe_sky_night">Night</string>
+    <!-- Translators: Night sky lit by neon signs in a vibe. -->
+    <string name="vibe_sky_neon_night">Neon night</string>
+    <!-- Translators: Landscape in a vibe. -->
+    <string name="vibe_layout_forest">Forest</string>
+    <!-- Translators: Landscape in a vibe. -->
+    <string name="vibe_layout_lake">Lake</string>
+    <!-- Translators: Landscape in a vibe. -->
+    <string name="vibe_layout_city">City</string>
+    <!-- Translators: Landscape with blossoming cherry trees in a vibe. -->
+    <string name="vibe_layout_blossoms">Blossoms</string>
+    <!-- Translators: Landscape in a vibe. -->
+    <string name="vibe_layout_hills">Hills</string>
+    <!-- Translators: Train tracks in front of the landscape of a vibe. -->
+    <string name="vibe_foreground_rails">Railway</string>
+    <!-- Translators: Water edge in front of the landscape of a vibe. -->
+    <string name="vibe_foreground_shore">Shore</string>
+    <!-- Translators: Roofs in front of the landscape of a vibe. -->
+    <string name="vibe_foreground_rooftops">Rooftops</string>
+    <!-- Translators: Window of a room through which the landscape of a vibe is seen. -->
+    <string name="vibe_foreground_window">Window</string>
+    <!-- Translators: Falling snow in a vibe. -->
+    <string name="vibe_effect_snow">Snow</string>
+    <!-- Translators: Falling flower petals in a vibe. -->
+    <string name="vibe_effect_petals">Petals</string>
+    <!-- Translators: Falling rain in a vibe. -->
+    <string name="vibe_effect_rain">Rain</string>
+    <string name="vibe_effect_fireflies">Fireflies</string>
+    <!-- Translators: Stars in the sky of a vibe. -->
+    <string name="vibe_effect_stars">Stars</string>
+    <string name="vibe_effect_shooting_stars">Shooting stars</string>
+    <string name="vibe_effect_clouds">Clouds</string>
+    <string name="vibe_effect_lightning">Lightning</string>
+    <string name="vibe_start_question">What should play?</string>
+    <!-- Translators: Button that opens the vibe and starts the music that belongs to it. -->
+    <string name="vibe_play_music">Play the vibe's music</string>
+    <!-- Translators: Button that opens the vibe without changing the music. -->
+    <string name="vibe_keep_playing">Keep what's playing</string>
+    <string name="vibe_music_unavailable">This vibe's music isn't available</string>
+    <!-- Translators: Name of a built-in vibe. -->
+    <string name="vibe_winter_dusk">Winter dusk</string>
+    <!-- Translators: Name of a built-in vibe. -->
+    <string name="vibe_rainy_city">Rainy city night</string>
+    <!-- Translators: Name of a built-in vibe. -->
+    <string name="vibe_starry_lake">Starry lake</string>
+    <!-- Translators: Name of a built-in vibe. -->
+    <string name="vibe_spring_blossoms">Spring blossoms</string>
 </resources>

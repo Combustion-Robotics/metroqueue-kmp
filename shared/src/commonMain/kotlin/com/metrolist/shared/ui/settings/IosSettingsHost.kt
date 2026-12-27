@@ -11,6 +11,7 @@ expect fun IosPlayerVisibilityEffect(
     lyricsVisible: Boolean,
     lyricsFullscreenVisible: Boolean,
     isPlaying: Boolean,
+    vibeVisible: Boolean,
 )
 
 @Composable

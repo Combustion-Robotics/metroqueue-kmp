@@ -62,6 +62,7 @@ import com.metrolist.shared.ui.playback.LocalPlaybackController
 import com.metrolist.shared.ui.player.PlayerArtworkCrossfade
 import com.metrolist.shared.ui.player.PlayerPlatform
 import com.metrolist.shared.ui.settings.SettingsPageId
+import com.metrolist.shared.ui.vibe.vibeMenuAction
 import com.metrolist.shared.viewmodels.LyricsUiState
 import com.metrolist.shared.viewmodels.PlayerViewModel
 import com.metrolist.shared.youtube.playback.PlaybackResource
@@ -314,6 +315,7 @@ internal class MobilePlayerPlatform(
                     additionalActions =
                         extraActions +
                             listOfNotNull(
+                                vibeMenuAction(onDismiss),
                                 equalizerMenuAction(
                                     onOpen = {
                                         scope.launch {

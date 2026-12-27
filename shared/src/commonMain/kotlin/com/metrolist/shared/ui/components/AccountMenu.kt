@@ -84,6 +84,7 @@ import com.metrolist.shared.generated.resources.offline_mode
 import com.metrolist.shared.generated.resources.settings
 import com.metrolist.shared.generated.resources.statistics
 import com.metrolist.shared.generated.resources.switch_youtube_channel
+import com.metrolist.shared.generated.resources.vibes
 import com.metrolist.shared.settings.OfflineMode
 import com.metrolist.shared.settings.Settings
 import com.metrolist.shared.ui.components.AlertDialog
@@ -116,6 +117,7 @@ fun AccountMenu(
     onNavigateToSettings: () -> Unit,
     onLogout: (onSuccess: () -> Unit) -> Unit,
     onNavigateToHistory: (() -> Unit)? = null,
+    onNavigateToVibes: (() -> Unit)? = null,
     isLoggingOut: Boolean = false,
     showStatistics: Boolean = true,
     showIntegrations: Boolean = true,
@@ -193,6 +195,7 @@ fun AccountMenu(
                 onNavigateToIntegrations = onNavigateToIntegrations,
                 onNavigateToSettings = onNavigateToSettings,
                 onNavigateToHistory = onNavigateToHistory,
+                onNavigateToVibes = onNavigateToVibes,
                 onLogout = { onLogout(animateDismiss) },
                 isLoggingOut = isLoggingOut,
                 showStatistics = showStatistics,
@@ -232,6 +235,7 @@ internal fun AccountMenuContent(
     onNavigateToSettings: () -> Unit,
     onLogout: () -> Unit,
     onNavigateToHistory: (() -> Unit)? = null,
+    onNavigateToVibes: (() -> Unit)? = null,
     isLoggingOut: Boolean = false,
     showStatistics: Boolean = true,
     showIntegrations: Boolean = true,
@@ -322,7 +326,7 @@ internal fun AccountMenuContent(
             )
         }
 
-        if (showHistory || statisticsVisible) {
+        if (showHistory || statisticsVisible || onNavigateToVibes != null) {
             AccountMenuGroup(Modifier.expressiveEntrance(2)) {
                 if (showHistory) {
                     SettingsNavigationRow(
@@ -332,7 +336,7 @@ internal fun AccountMenuContent(
                         iconTint = colorScheme.primary,
                         trailingContent = null,
                         first = true,
-                        last = !statisticsVisible,
+                        last = !statisticsVisible && onNavigateToVibes == null,
                         onClick = {
                             onDismiss(onNavigateToHistory)
                         },
@@ -347,10 +351,23 @@ internal fun AccountMenuContent(
                         iconTint = colorScheme.primary,
                         trailingContent = null,
                         first = !showHistory,
-                        last = true,
+                        last = onNavigateToVibes == null,
                         onClick = {
                             onDismiss(onNavigateToStatistics)
                         },
+                        focusModifier = focusModifier,
+                    )
+                }
+                onNavigateToVibes?.let { openVibes ->
+                    SettingsNavigationRow(
+                        title = stringResource(Res.string.vibes),
+                        icon = MetrolistIcons.Filled.Landscape,
+                        iconSize = 28.dp,
+                        iconTint = colorScheme.primary,
+                        trailingContent = null,
+                        first = !showHistory && !statisticsVisible,
+                        last = true,
+                        onClick = { onDismiss(openVibes) },
                         focusModifier = focusModifier,
                     )
                 }

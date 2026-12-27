@@ -377,6 +377,10 @@ import com.metrolist.shared.ui.theme.resolveThemeSeedColor
 import com.metrolist.shared.ui.tv.tvFocusHighlight
 import com.metrolist.shared.ui.utils.LocalMouseScrollFactors
 import com.metrolist.shared.ui.utils.derivedInset
+import com.metrolist.shared.ui.vibe.VibeDialogs
+import com.metrolist.shared.ui.vibe.VibeEditScreen
+import com.metrolist.shared.ui.vibe.VibePlayerDialog
+import com.metrolist.shared.ui.vibe.VibesScreen
 import com.metrolist.shared.utils.BlockScreenshots
 import com.metrolist.shared.utils.WHITESPACE_REGEX
 import com.metrolist.shared.utils.extractListenTogetherRoomCode
@@ -501,7 +505,7 @@ fun MetrolistApp(
             onRejectPairing = AndroidDeviceConnect.manager::rejectPairing,
         )
         val initialStartRoute = remember { resolveAndPersistStartupScreen() }
-        val topLevelRoutes = remember { setOf(Screen.Home, Screen.Search, Screen.Library, Screen.EasterEgg) }
+        val topLevelRoutes = remember { setOf(Screen.Home, Screen.Search, Screen.Library, Screen.Vibes, Screen.EasterEgg) }
         val navigationState =
             key(navigationSaveKey) {
                 rememberNavigationState(
@@ -849,6 +853,7 @@ fun MetrolistApp(
             isAndroidTv ||
                 (
                     (useDesktopUi || currentRoute in topLevelRoutes) &&
+                        (currentRoute != Screen.Vibes || useDesktopUi || Settings.shared.showBottomNavVibes) &&
                         !(currentRoute == Screen.Search && searchResultsVisible)
                 )
         val usesDirectionalNavigation = isAndroidTv || isAutomotive
@@ -1088,6 +1093,8 @@ fun MetrolistApp(
                                 navigator.navigate(Screen.SwitchChannel)
                             },
                             onNavigateToStatistics = { navigator.navigate(Screen.Statistics) },
+                            onNavigateToVibes =
+                                if (Settings.shared.showBottomNavVibes) null else ({ navigator.navigate(Screen.Vibes) }),
                             onNavigateToIntegrations = { navigator.navigate(Screen.Integrations) },
                             onNavigateToSettings = { navigator.navigate(Screen.Settings) },
                             onLogout = {
@@ -2126,6 +2133,9 @@ fun MetrolistApp(
                         DynamicNotificationPill(snackbarData)
                     }
 
+                    VibeDialogs(isGuest = isGuestPlaybackLocked)
+                    VibePlayerDialog(isGuest = isGuestPlaybackLocked)
+
                     PopupVisibility(visible = showContinuePlaybackPrompt) {
                         AlertDialog(
                             onDismissRequest = {
@@ -2635,6 +2645,7 @@ fun resolveAndPersistStartupScreen(): Screen {
 fun NavKey.isVisibleNavigationScreen(): Boolean =
     when (this) {
         Screen.Home, Screen.Search, Screen.Library, Screen.EasterEgg -> true
+        Screen.Vibes -> Settings.shared.showBottomNavVibes
         else -> false
     }
 
@@ -3027,6 +3038,22 @@ fun getEntryProvider(
                     ->
                     navigator.navigate(Screen.StatisticsDetail(detail, period, dateRange, mode))
                 },
+            )
+        }
+
+        entry<Screen.Vibes>(metadata = navTabMetadata) {
+            VibesScreen(
+                onNavigateBack = if (Settings.shared.showBottomNavVibes) null else ({ navigator.goBack() }),
+                onEdit = { navigator.navigate(Screen.VibeEdit(it)) },
+                contentPadding = PaddingValues(bottom = LocalMiniPlayerBottomInset.current),
+            )
+        }
+
+        entry<Screen.VibeEdit>(metadata = navTabMetadata) { route ->
+            VibeEditScreen(
+                vibeId = route.id,
+                onNavigateBack = { navigator.goBack() },
+                contentPadding = PaddingValues(bottom = LocalMiniPlayerBottomInset.current),
             )
         }
 
