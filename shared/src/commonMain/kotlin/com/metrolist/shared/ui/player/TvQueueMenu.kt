@@ -30,6 +30,7 @@ import com.metrolist.shared.generated.resources.Res
 import com.metrolist.shared.generated.resources.action_download
 import com.metrolist.shared.generated.resources.action_like
 import com.metrolist.shared.generated.resources.add_to_playlist
+import com.metrolist.shared.generated.resources.clear_queue
 import com.metrolist.shared.generated.resources.clear_selection
 import com.metrolist.shared.generated.resources.done
 import com.metrolist.shared.generated.resources.more_options
@@ -60,6 +61,7 @@ internal fun TvQueueMenu(
     selecting: Boolean,
     canControlPlayback: Boolean,
     canSmartReorder: Boolean,
+    canClear: Boolean,
     canMove: Boolean,
     onMove: () -> Unit,
     onMultiSelect: () -> Unit,
@@ -145,6 +147,12 @@ internal fun TvQueueMenu(
                             TvQueueMenuAction(Res.string.smart_reorder) {
                                 onDismiss()
                                 onEvent(QueueEvent.SmartReorder)
+                            }
+                        }
+                        if (canClear) {
+                            TvQueueMenuAction(Res.string.clear_queue) {
+                                onDismiss()
+                                onEvent(QueueEvent.ClearQueue)
                             }
                         }
                         TvQueueMenuAction(

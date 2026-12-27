@@ -110,6 +110,13 @@ interface PlayerSession {
 
     fun removeQueueEntries(entryKeys: Set<Long>): QueueRemoval?
 
+    /** Removes every song except the current one. */
+    fun clearQueue(): QueueRemoval? {
+        val queue = queueState.value
+        val current = queue.entries.getOrNull(queue.currentIndex) ?: return null
+        return removeQueueEntries(queue.entries.mapTo(mutableSetOf()) { it.key } - current.key)
+    }
+
     fun pendingQueueRemovals(): List<QueueRemoval>
 
     fun discardQueueUndo(removals: List<QueueRemoval>)

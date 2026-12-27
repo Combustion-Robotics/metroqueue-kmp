@@ -118,6 +118,13 @@ object MetrolistIconsOutlined {
         )
     }
 
+    val ClearAll: ImageVector by lazy {
+        materialSymbol(
+            name = "Outlined.ClearAll",
+            pathData = "M120-280v-80h560v80H120Zm80-160v-80h560v80H200Zm80-160v-80h560v80H280Z",
+        )
+    }
+
     val Close: ImageVector by lazy {
         materialSymbol(
             name = "Outlined.Close",

@@ -74,6 +74,14 @@ When crossfade is disabled, or same-album gapless applies to consecutive tracks 
 
 The handover requires a prepared player that has finished prebuffering, is registered with the queue, has not started, and has the same queue entry and playback instance it was prepared for. Crossfades, repeat-one, the end-of-song sleep timer, Device Connect control and cut-off cached audio keep the separate end-of-stream path. A pause during the tail pauses the shared output. Once the handover happens the old track has ended: a seek before the queue promotes the next track is ignored, and a later seek moves within the next track and drops the old track's remaining audio. The resampler is flushed at the end of each converted stream, so resampling does not trim a track's last samples.
 
+## Songs added to the queue
+
+Songs added with Add to queue or Play next that directly follow the current song appear under **Next in queue**. The songs behind them get their own heading with the queue's title. Without added songs there, the queue shows neither heading. The headings are part of the track rows, so list positions used for scrolling and reordering still match the queue.
+
+**Clear queue** removes every song except the current one and offers Undo. Like Smart Reorder, it needs an unlocked queue, except on TV. On Android it also stops loading the remaining pages of the playlist behind the queue; Undo resumes them. Undo still works after autoplay has added songs behind the current one. Autoplay fills a cleared queue as it does any other queue that ends.
+
+**New radio after added songs** is off by default. When playback reaches the last added song and a radio, autoplay recommendations or shuffled songs would follow, the app starts the radio of that song, exactly like Start radio in its menu, so earlier songs leave the queue too. A playlist or album playing in order continues instead. `startRadioAfterAddedSongs` waits for playback and for a running crossfade or Mix transition to end. It does nothing while offline, with repeat on, for local files, uploads and podcasts, for Listen Together guests or while following another device.
+
 ## Bluetooth resume
 
 Android and iOS share the disabled-by-default **Resume on Bluetooth connect** preference. On iOS, a new Bluetooth A2DP, HFP or LE output must become the active audio route while a prepared local queue is paused. Existing outputs at player startup, wired headphones, speakers, input-only devices and route overrides do not trigger playback. Detection reads the current route without activating the audio session or selecting an output.
