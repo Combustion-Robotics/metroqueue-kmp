@@ -22,6 +22,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.DialogProperties
 import com.metrolist.desktop.auth.DesktopDiscordLogin
+import com.metrolist.desktop.discordbot.DiscordVoiceBot
 import com.metrolist.desktop.state.app.AppState
 import com.metrolist.desktop.state.app.UiState
 import com.metrolist.desktop.state.playback.ListenTogetherState
@@ -84,6 +85,7 @@ fun IntegrationsOverlay(colorScheme: ColorScheme) {
                             },
                         onStartDiscordLogin = discordLogin::start,
                         discordLoginInProgress = discordLogin.session != null || discordLogin.exchanging,
+                        discordVoiceBot = DiscordVoiceBot.state,
                         deviceConnect = rememberDeviceConnectSettingsHost(),
                         listenTogetherManager = ListenTogetherState.listenTogetherManager,
                         onOpenUrl = { openDiscordUrl(it, null) },

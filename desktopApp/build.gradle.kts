@@ -172,6 +172,13 @@ val platformSqliteJdbc =
         }
     }
 
+val libdaveNatives =
+    when (platform) {
+        "win" -> if (isArm64) "natives-win-aarch64" else "natives-win-x86-64"
+        "mac" -> "natives-darwin"
+        else -> if (isArm64) "natives-linux-aarch64" else "natives-linux-x86-64"
+    }
+
 val jnaPlatform =
     when (platform) {
         "win" -> if (isArm64) "win32-aarch64" else "win32-x86-64"
@@ -360,6 +367,22 @@ kotlin {
                 implementation(libs.windowstaskbar)
                 implementation(libs.taskbarprogress)
                 implementation(libs.mediacontrols)
+                // The voice bot encodes Opus with Concentus. The AES-GCM code of Tink needs none of its dependencies, and the full
+                // Protobuf runtime would clash with the lite one of the app.
+                implementation(
+                    libs.jda
+                        .get()
+                        .toString(),
+                ) {
+                    exclude(group = "club.minnced", module = "opus-java")
+                    exclude(group = "com.google.code.gson")
+                    exclude(group = "com.google.http-client")
+                    exclude(group = "com.google.protobuf")
+                }
+                implementation(libs.libdave.jda)
+                implementation(libs.libdave.jni)
+                implementation("moe.kyokobot.libdave:$libdaveNatives:${libs.versions.libdave.get()}")
+                implementation(libs.concentus)
                 // Kotlin Multiplatform's dependency handler takes exclusions only with string notation.
                 implementation(
                     libs.nucleus.window.runtime

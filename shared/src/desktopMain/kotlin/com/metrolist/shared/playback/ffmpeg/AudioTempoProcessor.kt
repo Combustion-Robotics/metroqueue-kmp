@@ -31,6 +31,7 @@ internal class AudioTempoProcessor(
     private val channelCount: Int,
     speed: Float,
     pitch: Float = 1f,
+    outputSampleRate: Int = sampleRate,
 ) : AutoCloseable {
     private val graph = avfilter_graph_alloc()
     private val input = av_frame_alloc()
@@ -88,8 +89,14 @@ internal class AudioTempoProcessor(
             }
             check(avfilter_graph_create_filter(rate, avfilter_get_by_name("asetrate"), "pitch", pitchRate.toString(), null, graph) >= 0)
             check(
-                avfilter_graph_create_filter(resample, avfilter_get_by_name("aresample"), "resample", sampleRate.toString(), null, graph) >=
-                    0,
+                avfilter_graph_create_filter(
+                    resample,
+                    avfilter_get_by_name("aresample"),
+                    "resample",
+                    outputSampleRate.toString(),
+                    null,
+                    graph,
+                ) >= 0,
             )
             check(avfilter_graph_create_filter(format, avfilter_get_by_name("aformat"), "format", "sample_fmts=s16", null, graph) >= 0)
             check(avfilter_graph_create_filter(sink, avfilter_get_by_name("abuffersink"), "output", null as String?, null, graph) >= 0)

@@ -39,7 +39,7 @@ def configurations(target, agent, experiment=False):
     paths = [METADATA, METADATA / 'application', METADATA / system]
     paths += [METADATA / 'nucleus' / pack for pack in packs]
     if not experiment:
-        paths += [METADATA / 'wry']
+        paths += [METADATA / 'wry', METADATA / 'discord-voice-bot']
     if agent and (agent / 'reachability-metadata.json').is_file():
         paths.append(agent)
     return paths

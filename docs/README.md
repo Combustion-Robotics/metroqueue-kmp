@@ -26,6 +26,7 @@ Read these when working on the corresponding feature. They are not prerequisites
 | Android TV detection and remote-control focus | [Android TV](android-tv.md) |
 | Device pairing and remote playback | [Device Connect](device-connect.md) |
 | Script and AI assistant access, JSON endpoints and the MCP adapter | [Remote API](remote-api.md) |
+| Discord bot that plays in voice channels | [Discord voice bot](discord-voice-bot.md) |
 | Shared rooms, codecs and invitation links | [Listen Together](listen-together.md) |
 | Lyrics translation models and their monthly update | [AI translation models](ai-translation-models.md) |
 | Playback failures and automatic error skipping | [Playback errors](playback.md) |

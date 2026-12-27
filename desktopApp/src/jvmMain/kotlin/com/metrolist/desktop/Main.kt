@@ -93,6 +93,7 @@ import com.metrolist.desktop.crash.DesktopCrashRecovery
 import com.metrolist.desktop.crash.WaylandFailure
 import com.metrolist.desktop.deviceconnect.DesktopDeviceConnect
 import com.metrolist.desktop.di.composeStateModule
+import com.metrolist.desktop.discordbot.DiscordVoiceBot
 import com.metrolist.desktop.history.HistoryRepository
 import com.metrolist.desktop.input.DesktopShortcutLayer
 import com.metrolist.desktop.input.initializeLinuxX11Threading
@@ -1417,6 +1418,7 @@ private fun runDesktopApp(args: Array<String>) {
         applicationScope.launch {
             observeDiscordInitialization { DiscordRpcManager.init(GlobalYouTube.client) }
         }
+        applicationScope.launch { DiscordVoiceBot.run() }
         SkiaCacheCleaner.initialize()
         NativeMemoryTrimmer.initialize()
     }
