@@ -782,7 +782,16 @@ fun PlaylistScreen(
                 additionalActions =
                     mixingMenuActions(playlist.id) +
                         smartReorderMenuActions(playlist.id) {
-                            withCompletePlaylistPlayback { all -> playSmartReordered(playlist.id, all.fromPlaylist(queuePlaylist)) }
+                            withCompletePlaylistPlayback { all ->
+                                playSmartReordered(
+                                    playlist.id,
+                                    all.fromPlaylist(queuePlaylist),
+                                    onSave =
+                                        { order: List<SongItem> ->
+                                            PlaylistAlbumState.saveOrder(playlist.id, order)
+                                        }.takeIf { isLocal && isEditable },
+                                )
+                            }
                         } +
                         if (!canEditMetadata) {
                             listOf(

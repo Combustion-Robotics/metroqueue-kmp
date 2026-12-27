@@ -400,6 +400,34 @@ suspend fun moveSongInLocalPlaylist(
         }
     }
 
+/**
+ * Stores [songIds] as the order of a playlist that only exists in this app. Rows the list doesn't name, such as unavailable
+ * songs or ones added meanwhile, follow at the end in their old order.
+ */
+suspend fun saveLocalPlaylistOrder(
+    database: MusicDatabase,
+    playlistId: String,
+    songIds: List<String>,
+): Result<Unit> =
+    playlistMutation {
+        playlistAddMutex.withLock {
+            database.withDatabaseTransaction {
+                val dao = database.dao()
+                val entity = checkNotNull(dao.findPlaylistEntity(playlistId))
+                check(remotePlaylistId(entity, playlistId) == null && entity.isEditable)
+                val left = dao.playlistSongMaps(entity.id, Int.MIN_VALUE).toMutableList()
+                val ordered =
+                    songIds.mapNotNull { id ->
+                        left.indexOfFirst { it.songId == id }.takeIf { it >= 0 }?.let(left::removeAt)
+                    }
+                (ordered + left).forEachIndexed { position, mapping ->
+                    if (mapping.position != position) dao.updateMappingPosition(entity.id, mapping.id, position)
+                }
+                dao.update(entity.copy(lastUpdateTime = Clock.System.now().toLocalDateTime(TimeZone.UTC)))
+            }
+        }
+    }
+
 suspend fun moveSongInStoredPlaylist(
     database: MusicDatabase,
     repository: YouTubeRepository,

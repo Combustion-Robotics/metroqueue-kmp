@@ -55,6 +55,7 @@ import com.metrolist.shared.playlist.PlaylistPartiallyUpdatedException
 import com.metrolist.shared.playlist.deleteStoredPlaylist
 import com.metrolist.shared.playlist.removeSongsFromStoredPlaylist
 import com.metrolist.shared.playlist.removeStoredPlaylistCover
+import com.metrolist.shared.playlist.saveLocalPlaylistOrder
 import com.metrolist.shared.playlist.setStoredPlaylistBookmarked
 import com.metrolist.shared.playlist.setStoredPlaylistCover
 import com.metrolist.shared.playlist.updateStoredPlaylist
@@ -983,6 +984,17 @@ class PlaylistViewModel(
             _presentation.value = PlaylistPresentation(reorderedSongs, keys, keys.withIndex().associate { (index, key) -> key to index })
             preparedSongs = reorderedSongs
             preparedOptions = options
+        }
+    }
+
+    /** Stores [songs] as the order of a local playlist, for Smart Reorder. */
+    fun saveOrder(songs: List<SongItem>) {
+        val playlistId = _playlistId.value ?: return
+        viewModelScope.launch {
+            val result = mutationMutex.withLock { saveLocalPlaylistOrder(database, playlistId, songs.map { it.id }) }
+            if (_playlistId.value != playlistId) return@launch
+            if (result.isFailure) _operationState.value = PlaylistOperationState(message = getString(Res.string.error_unknown))
+            loadPlaylist(forceRefresh = true)
         }
     }
 

@@ -38,8 +38,10 @@ import androidx.compose.material3.LinearWavyProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Scaffold
+import androidx.compose.material3.SnackbarDuration
 import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
+import androidx.compose.material3.SnackbarResult
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.TopAppBar
@@ -122,6 +124,7 @@ import com.metrolist.shared.generated.resources.remove_from_playlist
 import com.metrolist.shared.generated.resources.retry
 import com.metrolist.shared.generated.resources.save
 import com.metrolist.shared.generated.resources.share_playlist
+import com.metrolist.shared.generated.resources.smart_reorder_save
 import com.metrolist.shared.generated.resources.suggestions
 import com.metrolist.shared.model.PlaylistPresentationOptions
 import com.metrolist.shared.model.QueuePlaylist
@@ -184,6 +187,7 @@ import kotlinx.coroutines.awaitCancellation
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
+import org.jetbrains.compose.resources.getString
 import org.jetbrains.compose.resources.painterResource
 import org.jetbrains.compose.resources.stringResource
 import org.koin.androidx.compose.koinViewModel
@@ -1175,9 +1179,22 @@ fun PlaylistScreen(
                         mixingMenuActions(playlist.id) +
                             smartReorderMenuActions(playlist.id) {
                                 viewModel.withAllSongs(allowPartialWhenOffline = true) { all ->
-                                    playerConnection
-                                        ?.playSmartReordered(playlist.id, all.fromPlaylist(queuePlaylist), playlist.title)
-                                        ?.let { Toast.makeText(context, it, Toast.LENGTH_LONG).show() }
+                                    val order =
+                                        playerConnection?.playSmartReordered(
+                                            playlist.id,
+                                            all.fromPlaylist(queuePlaylist),
+                                            playlist.title,
+                                        ) ?: return@withAllSongs
+                                    coroutineScope.launch {
+                                        val canSave = order.changed && isLocalPlaylist && isEditablePlaylist
+                                        val result =
+                                            snackbarHostState.showSnackbar(
+                                                message = order.message,
+                                                actionLabel = if (canSave) getString(Res.string.smart_reorder_save) else null,
+                                                duration = SnackbarDuration.Long,
+                                            )
+                                        if (result == SnackbarResult.ActionPerformed) viewModel.saveOrder(order.songs)
+                                    }
                                 }
                             } +
                             if (!canEditSingle) {
