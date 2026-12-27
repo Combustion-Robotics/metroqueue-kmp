@@ -9,6 +9,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.remember
+import coil3.compose.LocalPlatformContext
 import com.metrolist.shared.BuildConfig
 import com.metrolist.shared.db.MusicDatabase
 import com.metrolist.shared.repository.LyricsRepository
@@ -65,14 +66,22 @@ fun RemoteApiHost(
             RemoteApi(database, GlobalYouTubeRepository.instance, playbackController, downloads, lyrics).operations
         }
     val clients = remember { ApiClientStore(settings) }
+    val context = LocalPlatformContext.current
     val service =
-        remember(operations, clients) {
+        remember(operations, clients, context) {
             RemoteApiService(
                 api = operations,
                 clients = clients,
                 mcp = McpAdapter(operations, BuildConfig.APP_VERSION),
                 allowNetwork = { settings.remoteApiAllowNetwork },
                 mcpEnabled = { settings.remoteApiMcpEnabled },
+                browserRemote =
+                    BrowserRemote(
+                        content = AppBrowserRemoteContent(playbackController, context),
+                        pairing = BrowserRemotePairing.shared,
+                        clients = clients,
+                        enabled = { settings.remoteApiBrowserRemote },
+                    ),
             )
         }
     DisposableEffect(allowNetwork, port, service) {

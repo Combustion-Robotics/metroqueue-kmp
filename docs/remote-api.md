@@ -19,13 +19,27 @@ To add an operation, add an `ApiOperation` to the list of its area and call the 
 
 The listener can fail to start, for example when the port is taken. The page then shows the error and the app keeps running.
 
-Credentials are kept in the secure settings (platform secret store on desktop) and are not included in backups. Requests that carry an `Origin` header are refused, which keeps web pages and DNS-rebinding attacks away.
+Credentials are kept in the secure settings (platform secret store on desktop) and are not included in backups. Requests that carry an `Origin` header are refused, which keeps web pages and DNS-rebinding attacks away. The only exception is the page of the browser remote.
 
 ## Network access
 
 By default the server listens on `127.0.0.1` and rejects every non-loopback request. "Allow other devices" binds all IPv4 interfaces; a request from another device is then accepted only with a valid client token. The default port is 8765.
 
 LAN access is plain HTTP. The token is sent in clear text, so do not use it over an untrusted network. Use a VPN such as WireGuard or Tailscale, or an SSH tunnel (`ssh -L 8765:127.0.0.1:8765 phone`) and keep the server on loopback.
+
+## Browser remote
+
+"Browser remote" serves a web page at the root address, for example `http://192.168.1.5:8765/`, that shows the current song and controls playback, the queue and song search. Turn on "Allow other devices" as well to open it on another device. It is off by default.
+
+A new browser asks to pair and the app shows a six-digit code. The page exchanges the code for a token and keeps the token in the browser. A code lasts two minutes and five tries. At most three codes can be requested per minute, and ten wrong codes within ten minutes block pairing for five minutes. The paired browser appears under Clients, where Revoke disconnects it. The code only shows inside the app window, so on a phone the app must be open on screen to read it.
+
+A browser client can only run the operations in `BrowserRemote.OPERATIONS`: playback, the queue and song search. It cannot change playlists, the library, downloads or settings, and cannot use MCP. Add an operation there when the page needs it.
+
+The page and `/remote/pair/*` answer without a token, so they only answer devices on the local network. Requests with an `Origin` must come from the page itself, and its host must be an IPv4 address, `localhost` or a `.local` name. Public DNS cannot serve those names, so another site cannot pass as the page. A reverse proxy with its own hostname does not work.
+
+`POST /remote/playback` waits up to 25 seconds until playback differs from the `revision` and `position_ms` in its body, then returns the current playback. The page always keeps one of these requests open instead of polling. `POST /remote/theme` returns the app's light and dark colors for the current song. Both belong to the page and can change with it; scripts should use the API.
+
+The page is `shared/src/commonMain/composeResources/files/remote/index.html`, one file without external scripts, styles or fonts. Its text comes from `strings.xml` through `AppBrowserRemoteContent`, and its icons are the Material Symbols paths from `MetrolistIcons`.
 
 ## HTTP endpoints
 
@@ -79,6 +93,8 @@ curl -H "Authorization: Bearer <token>" -d '{"query":"Daft Punk One More Time"}'
 | `change_settings` | Changes some queue, playback, history and theme settings. |
 
 Lists take `offset` and `limit` and answer with `next_offset` until the last page. `get_playlists` pages by playlist instead: each answer has whole playlists with up to 500 songs in total, and at least one. A playlist that could not be read has an `error` and does not fail the request.
+
+`search_songs` and `get_queue` add an `artwork_url` to each song with `with_artwork`. `get_queue` marks songs that the user queued with `added_by_hand`.
 
 The queue operations use entry IDs, because the same song can be in the queue twice. Read the queue again after it was replaced or the app was restarted. `add_to_queue` with `end` works like Add to queue in the app: with the setting `add_to_queue_before_upcoming` on, which is the default, the songs come before the upcoming ones that were not added by hand. A Listen Together guest cannot change the queue; the room host controls it.
 

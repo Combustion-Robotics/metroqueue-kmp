@@ -78,6 +78,7 @@ class RemoteApi(
                         objectSchema(required = listOf("query")) {
                             stringProperty("query", "Search text, for example an artist and song title.")
                             integerProperty("limit", "Maximum number of results, 1 to $MAX_SEARCH_RESULTS. Defaults to 10.")
+                            booleanProperty("with_artwork", "Include cover addresses. Defaults to false.")
                         },
                     effect = ApiEffect.READS,
                     handler = ::searchSongs,
@@ -192,7 +193,17 @@ class RemoteApi(
         val page = repository.searchFiltered(query, SearchFilter.SONG)
         val songs = page.items.filterIsInstance<SongItem>().take(limit)
         if (songs.isEmpty() && page.onlineSearchFailed) throw ApiException("YouTube Music search failed.")
-        return buildJsonArray { songs.forEach { add(it.toJson()) } }
+        val withArtwork = arguments.boolean("with_artwork") == true
+        return buildJsonArray {
+            songs.forEach { song ->
+                add(
+                    buildJsonObject {
+                        putSong(song)
+                        if (withArtwork) putArtwork(song, LIST_ARTWORK_SIZE)
+                    },
+                )
+            }
+        }
     }
 
     private fun isVisible(playlist: PlaylistEntity): Boolean {

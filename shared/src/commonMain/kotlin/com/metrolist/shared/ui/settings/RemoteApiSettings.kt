@@ -63,6 +63,7 @@ internal fun SettingsUiRegistryBuilder.remoteApiPage(
     val enabled = settings.remoteApiEnabled
     val mcpEnabled = settings.remoteApiMcpEnabled
     val allowNetwork = settings.remoteApiAllowNetwork
+    val browserRemote = settings.remoteApiBrowserRemote
     val port = settings.remoteApiPort
     // Reading the stored list in composition makes the rows follow every add, revoke and last-use update.
     val clients = settings.remoteApiClients.let { store.clients() }
@@ -70,6 +71,7 @@ internal fun SettingsUiRegistryBuilder.remoteApiPage(
     val tokenTitle = stringResource(Res.string.remote_api_token)
     val apiAddressTitle = stringResource(Res.string.remote_api_address)
     val mcpAddressTitle = stringResource(Res.string.remote_api_mcp_address)
+    val browserAddressTitle = stringResource(Res.string.browser_remote_address)
     val neverUsed = stringResource(Res.string.remote_api_client_never_used)
     val localNetworkDenied = stringResource(Res.string.remote_api_local_network_denied)
 
@@ -122,6 +124,15 @@ internal fun SettingsUiRegistryBuilder.remoteApiPage(
                     }
                 }
             }
+            switch(
+                id = "remoteApiBrowserRemote",
+                title = stringResource(Res.string.browser_remote),
+                description =
+                    stringResource(
+                        if (allowNetwork) Res.string.browser_remote_summary else Res.string.browser_remote_this_device_summary,
+                    ),
+                checked = browserRemote,
+            ) { settings.remoteApiBrowserRemote = it }
             text(
                 id = "remoteApiPort",
                 title = stringResource(Res.string.remote_api_port),
@@ -136,6 +147,15 @@ internal fun SettingsUiRegistryBuilder.remoteApiPage(
                     ?.let { settings.remoteApiPort = it }
             }
             hosts.forEach { host ->
+                if (browserRemote) {
+                    val pageUrl = "http://$host:$port"
+                    action(
+                        id = "remoteApiBrowserRemoteAddress:$host",
+                        title = browserAddressTitle,
+                        description = pageUrl,
+                        valueLabel = stringResource(Res.string.copy),
+                    ) { onCopyText(browserAddressTitle, pageUrl) }
+                }
                 val apiUrl = "http://$host:$port$REMOTE_API_BASE_PATH"
                 action(
                     id = "remoteApiAddress:$host",

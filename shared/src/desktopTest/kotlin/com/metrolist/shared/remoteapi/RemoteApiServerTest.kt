@@ -24,6 +24,7 @@ import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonPrimitive
 import kotlinx.serialization.json.jsonArray
 import kotlinx.serialization.json.jsonObject
+import kotlinx.serialization.json.jsonPrimitive
 import kotlin.test.AfterTest
 import kotlin.test.BeforeTest
 import kotlin.test.Test
@@ -39,6 +40,8 @@ class RemoteApiServerTest {
     private val clients = ApiClientStore(settings)
     private var allowNetwork = false
     private var mcpEnabled = false
+    private var browserRemoteEnabled = false
+    private val pairing = BrowserRemotePairing()
     private val server = RemoteApiServer()
     private val client = HttpClient(CIO)
     private lateinit var base: String
@@ -63,8 +66,20 @@ class RemoteApiServerTest {
                     },
                 ),
             )
-        service = RemoteApiService(operations, clients, McpAdapter(operations, "test"), { allowNetwork }, { mcpEnabled })
+        service = RemoteApiService(operations, clients, McpAdapter(operations, "test"), { allowNetwork }, { mcpEnabled }, browserRemote())
         base = "http://127.0.0.1:${server.start(0, false, {}, service::handle)}"
+    }
+
+    private fun browserRemote(): BrowserRemote {
+        val content =
+            object : BrowserRemoteContent {
+                override suspend fun page() = ApiResponse(200, "<!doctype html>", "text/html; charset=utf-8")
+
+                override suspend fun awaitPlayback(known: KnownPlayback?) = JsonPrimitive("playback")
+
+                override suspend fun theme() = JsonPrimitive("theme")
+            }
+        return BrowserRemote(content, pairing, clients) { browserRemoteEnabled }
     }
 
     @AfterTest
@@ -248,11 +263,57 @@ class RemoteApiServerTest {
     }
 
     @Test
+    fun browsersPairWithTheShownCodeAndOnlyControlPlayback() =
+        runBlocking {
+            assertEquals(HttpStatusCode.Unauthorized, client.get("$base/").status)
+            browserRemoteEnabled = true
+            assertEquals(HttpStatusCode.OK, client.get("$base/").status)
+            assertEquals(HttpStatusCode.Forbidden, client.get("$base/") { header(HttpHeaders.Host, "example.com") }.status)
+            val start = """{"name":"Firefox"}"""
+            assertEquals(HttpStatusCode.Forbidden, post("/remote/pair/start", start, origin = "https://example.com").status)
+            assertEquals(HttpStatusCode.NoContent, post("/remote/pair/start", start, origin = base).status)
+            val code = assertNotNull(pairing.prompt.value).code
+            val wrongCode = if (code == "000000") "000001" else "000000"
+            assertEquals(HttpStatusCode.BadRequest, post("/remote/pair/finish", """{"code":"$wrongCode"}""", origin = base).status)
+            val paired = post("/remote/pair/finish", """{"code":"$code"}""", origin = base)
+            val token =
+                Json
+                    .parseToJsonElement(paired.bodyAsText())
+                    .jsonObject
+                    .getValue("token")
+                    .jsonPrimitive.content
+            assertEquals(HttpStatusCode.Gone, post("/remote/pair/finish", """{"code":"$code"}""", origin = base).status)
+
+            assertEquals(HttpStatusCode.OK, post("/remote/playback", "{}", token, origin = base).status)
+            // This server has no playback operations, so an allowed one is unknown here instead of forbidden.
+            assertEquals(HttpStatusCode.NotFound, post("/api/v1/set_playback", "{}", token, origin = base).status)
+            assertEquals(HttpStatusCode.Forbidden, post("/api/v1/echo", "{}", token, origin = base).status)
+            mcpEnabled = true
+            assertEquals(HttpStatusCode.Forbidden, post("/mcp", "{}", token).status)
+            browserRemoteEnabled = false
+            assertEquals(HttpStatusCode.Forbidden, post("/api/v1/set_playback", "{}", token).status)
+        }
+
+    @Test
+    fun guessingPairingCodesLocksPairing() =
+        runBlocking {
+            repeat(2) {
+                assertTrue(pairing.start("Browser"))
+                val code = assertNotNull(pairing.prompt.value).code
+                val wrongCode = if (code == "000000") "000001" else "000000"
+                repeat(5) { pairing.finish(wrongCode, clients) }
+                assertNull(pairing.prompt.value)
+            }
+            assertFalse(pairing.start("Browser"))
+            assertTrue(clients.clients().isEmpty())
+        }
+
+    @Test
     fun otherDevicesNeedNetworkAccessAndAToken() =
         runBlocking {
             val added = assertNotNull(clients.add("Script"))
 
-            fun remote(token: String?) = ApiRequest("POST", "/api/v1/echo", false, false, token?.let { "Bearer $it" }) { "{}" }
+            fun remote(token: String?) = ApiRequest("POST", "/api/v1/echo", false, null, token?.let { "Bearer $it" }) { "{}" }
             assertEquals(403, service.handle(remote(added.token)).status)
             allowNetwork = true
             assertEquals(401, service.handle(remote(null)).status)
