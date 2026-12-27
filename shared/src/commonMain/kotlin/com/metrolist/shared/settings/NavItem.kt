@@ -12,6 +12,7 @@ object NavigationId {
     const val LIBRARY = "library"
     const val HISTORY = "history"
     const val STATISTICS = "stats"
+    const val VIBES = "vibes"
     const val LISTEN_TOGETHER = "together"
 }
 

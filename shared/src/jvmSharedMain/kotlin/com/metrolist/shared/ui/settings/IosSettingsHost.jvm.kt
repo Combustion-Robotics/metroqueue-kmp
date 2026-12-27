@@ -11,6 +11,7 @@ actual fun IosPlayerVisibilityEffect(
     lyricsVisible: Boolean,
     lyricsFullscreenVisible: Boolean,
     isPlaying: Boolean,
+    vibeVisible: Boolean,
 ) = Unit
 
 @Suppress("UNUSED_PARAMETER")

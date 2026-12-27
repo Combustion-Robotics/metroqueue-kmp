@@ -123,6 +123,7 @@ import com.metrolist.desktop.ui.components.MiniplayerWindow
 import com.metrolist.desktop.ui.components.ShortcutsOverlay
 import com.metrolist.desktop.ui.components.TokenLoginDialog
 import com.metrolist.desktop.ui.components.UpdateArtworkTheme
+import com.metrolist.desktop.ui.components.VibeOverlay
 import com.metrolist.desktop.ui.components.VideoFullscreenOverlay
 import com.metrolist.desktop.ui.layouts.ExpressLayout
 import com.metrolist.desktop.ui.layouts.FocusedLayout
@@ -266,6 +267,7 @@ import com.metrolist.shared.ui.utils.LocalMouseScrollFactors
 import com.metrolist.shared.ui.utils.desktopMouseScrollFactors
 import com.metrolist.shared.ui.utils.softwareRendering
 import com.metrolist.shared.ui.utils.verticalScrollWithDrag
+import com.metrolist.shared.ui.vibe.VibePlayerState
 import com.metrolist.shared.utils.OsUtil
 import com.metrolist.shared.utils.PortableMode
 import com.metrolist.shared.utils.XdgUtils
@@ -668,7 +670,9 @@ private fun DesktopWindowScope.AppContent(
                                         RoundedCornerShape(windowCornerRadius),
                                     ),
                         ) {
-                            DesktopContentVisibility(obscured = playerObscuresContent || settingsObscuresContent) {
+                            DesktopContentVisibility(
+                                obscured = playerObscuresContent || settingsObscuresContent || VibePlayerState.playing != null,
+                            ) {
                                 key(UiState.appRefreshKey) {
                                     when (Settings.shared.appLayout) {
                                         AppLayout.COMFORTABLE,
@@ -684,7 +688,7 @@ private fun DesktopWindowScope.AppContent(
                         }
                     }
                 }
-                DesktopContentVisibility(obscured = settingsObscuresContent) {
+                DesktopContentVisibility(obscured = settingsObscuresContent || VibePlayerState.playing != null) {
                     DesktopPlayerVisibility(visible = isExpandedPlayerVisible, visibleState = playerVisibility) {
                         FullscreenPlayerView(
                             seedColor = UiState.seedColor,
@@ -695,6 +699,7 @@ private fun DesktopWindowScope.AppContent(
                 }
             }
             VideoFullscreenOverlay(colorScheme, toggleWindowFullscreen)
+            VibeOverlay(toggleWindowFullscreen, requestBackgroundFocus = { rootFocusRequester.requestFocus() })
             if (UiState.isRefreshingApp) {
                 Surface(
                     modifier = Modifier.fillMaxSize(),
@@ -1637,6 +1642,7 @@ private fun runDesktopApp(args: Array<String>) {
                     Screen.Library,
                     Screen.History,
                     Screen.Statistics,
+                    Screen.Vibes,
                     Screen.ListenTogether,
                 )
             }

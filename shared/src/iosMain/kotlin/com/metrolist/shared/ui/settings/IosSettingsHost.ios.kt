@@ -82,6 +82,7 @@ actual fun IosPlayerVisibilityEffect(
     lyricsVisible: Boolean,
     lyricsFullscreenVisible: Boolean,
     isPlaying: Boolean,
+    vibeVisible: Boolean,
 ) {
     val settings = Settings.shared
     val deviceSettings =
@@ -94,7 +95,7 @@ actual fun IosPlayerVisibilityEffect(
             immersivePlayer = settings.immersivePlayer,
             hideStatusBarInLyricsFullscreen = settings.lyricsHideStatusBarInFullscreen,
         )
-    IosKeepScreenOnEffect(deviceSettings.keepScreenAwake)
+    IosKeepScreenOnEffect(deviceSettings.keepScreenAwake || (vibeVisible && isPlaying))
     val application = UIApplication.sharedApplication
     var appIsActive by remember { mutableStateOf(application.applicationState == UIApplicationState.UIApplicationStateActive) }
     DisposableEffect(application) {

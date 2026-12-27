@@ -44,6 +44,7 @@ import com.metrolist.shared.generated.resources.recognize_nearby_music
 import com.metrolist.shared.generated.resources.search
 import com.metrolist.shared.generated.resources.settings
 import com.metrolist.shared.generated.resources.statistics
+import com.metrolist.shared.generated.resources.vibes
 import com.metrolist.shared.settings.Settings
 import com.metrolist.shared.ui.LocalIsTv
 import com.metrolist.shared.ui.haptics.HapticEvent
@@ -75,6 +76,7 @@ val Screen.labelRes: StringResource?
             Screen.Settings -> Res.string.settings
             Screen.History -> Res.string.menu_history
             Screen.Statistics -> Res.string.statistics
+            Screen.Vibes -> Res.string.vibes
             Screen.ListenTogether -> Res.string.listen_together
             else -> null
         }
@@ -88,6 +90,7 @@ val Screen.icon: ImageVector?
             Screen.Settings -> MetrolistIcons.Outlined.Settings
             Screen.History -> MetrolistIcons.Outlined.History
             Screen.Statistics -> MetrolistIcons.Outlined.SsidChart
+            Screen.Vibes -> MetrolistIcons.Outlined.Landscape
             Screen.ListenTogether -> MetrolistIcons.Outlined.Group
             else -> null
         }
@@ -102,6 +105,7 @@ val Screen.iconFilled: ImageVector?
             Screen.Settings -> MetrolistIcons.Filled.Settings
             Screen.History -> MetrolistIcons.Filled.History
             Screen.Statistics -> MetrolistIcons.Filled.SsidChart
+            Screen.Vibes -> MetrolistIcons.Filled.Landscape
             Screen.ListenTogether -> MetrolistIcons.Outlined.Group
             else -> null
         }
@@ -255,6 +259,7 @@ private fun floatingNavigationItems(): List<Screen> =
         if (Settings.shared.showBottomNavLibrary) add(Screen.Library)
         if (Settings.shared.showBottomNavSearch) add(Screen.Search)
         if (isEmpty()) add(Screen.EasterEgg)
+        if (Settings.shared.showBottomNavVibes) add(Screen.Vibes)
     }
 
 private fun visibleNavigationItems(): List<Screen> =
@@ -263,6 +268,7 @@ private fun visibleNavigationItems(): List<Screen> =
         if (Settings.shared.showBottomNavSearch) add(Screen.Search)
         if (Settings.shared.showBottomNavLibrary) add(Screen.Library)
         if (isEmpty()) add(Screen.EasterEgg)
+        if (Settings.shared.showBottomNavVibes) add(Screen.Vibes)
     }
 
 private fun Modifier.navigationLongPress(

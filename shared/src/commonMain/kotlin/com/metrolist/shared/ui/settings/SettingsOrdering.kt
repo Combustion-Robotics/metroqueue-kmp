@@ -71,6 +71,7 @@ internal fun List<SettingsGroupRegistration>.prioritized(page: SettingsPageId): 
                         "showHomeTab",
                         "showSearchTab",
                         "showLibraryTab",
+                        "showVibesTab",
                         "slimNavigation",
                         "forceBottomNavBar",
                         "editSidebar",
