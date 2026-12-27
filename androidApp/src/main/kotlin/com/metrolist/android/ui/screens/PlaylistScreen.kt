@@ -323,7 +323,7 @@ fun PlaylistScreen(
             viewModel.withAllSongs { }
         }
     }
-    val isLocalPlaylist = playlistInfo?.isLocal == true || playlistId.startsWith("LP")
+    val isLocalPlaylist = playlistInfo?.isLocal ?: playlistId.startsWith("LP")
     val canRemoveFromLibrary = !isLocalPlaylist && (isFavorite || isEditablePlaylist)
     val canEditSingle = playlistInfo?.canEdit == true && (isLocalPlaylist || GlobalYouTubeRepository.instance.canManagePlaylists())
     var showCoverMethodDialog by remember { mutableStateOf(false) }
