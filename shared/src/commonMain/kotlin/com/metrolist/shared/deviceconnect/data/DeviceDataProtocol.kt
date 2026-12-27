@@ -23,6 +23,8 @@ internal data class DeviceDataMessage(
     val playlists: List<SyncedPlaylist> = emptyList(),
     val transitions: List<SyncedTransition> = emptyList(),
     val deleted: DeviceDataVersions = DeviceDataVersions(),
+    /** The YouTube playlist ids of the playlists in [deleted] that were uploaded to the account instead. */
+    val uploaded: Map<String, String> = emptyMap(),
 )
 
 /** Times of the last change, or of the deletion, by playlist id and by [transitionKey]. */
