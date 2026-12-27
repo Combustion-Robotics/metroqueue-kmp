@@ -263,6 +263,7 @@ class IosBackupRestoreManager(
                     library
                         .withMetrolistLikes(metadata[BACKUP_SETTINGS_ENTRY].takeIf { isMetrolist })
                         .withMetroQueueTransitions(metadata[METROQUEUE_TRANSITIONS_ENTRY])
+                        .withMetroQueueVibes(metadata[METROQUEUE_VIBES_ENTRY])
                         .withPrismBackupData { entry ->
                             prismDataFiles[entry]?.let { path -> fs.read(path.toPath()) { readUtf8() } }
                         }
@@ -551,6 +552,11 @@ class IosBackupRestoreManager(
                 portableSettings =
                     portableSettings.withLegacyArtistNameAliases(bytes.decodeToString()).also(settings::validatePortableSettings)
             }
+            entries.singleOrNull { it.name == METROQUEUE_VIBES_ENTRY }?.let { entry ->
+                val bytes = readEntry(archive, entry, BackupArchiveLimits.SETTINGS_BYTES)
+                accountExtracted(bytes.size.toLong())
+                portableSettings = portableSettings.withMetroQueueVibes(bytes.decodeToString())
+            }
             val transitions =
                 entries.singleOrNull { it.name == METROQUEUE_TRANSITIONS_ENTRY }?.let { entry ->
                     readEntry(archive, entry, BackupArchiveLimits.SETTINGS_BYTES)
@@ -568,6 +574,7 @@ class IosBackupRestoreManager(
                             LEGACY_SETTINGS_ENTRY,
                             ArtistNameAliases.BACKUP_FILENAME,
                             METROQUEUE_TRANSITIONS_ENTRY,
+                            METROQUEUE_VIBES_ENTRY,
                         )
                 }.forEach {
                     accountExtracted(drainEntry(archive, it, entryLimit(it.name)))

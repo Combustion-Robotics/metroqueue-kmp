@@ -20,7 +20,8 @@ import kotlinx.serialization.json.Json
 private val metrolistJson = Json { ignoreUnknownKeys = true }
 
 /** Files next to the database in a Metrolist or MetroQueue backup that a merge reads. */
-internal val METROLIST_MERGE_ENTRIES = setOf(BACKUP_MANIFEST_ENTRY, BACKUP_SETTINGS_ENTRY, METROQUEUE_TRANSITIONS_ENTRY)
+internal val METROLIST_MERGE_ENTRIES =
+    setOf(BACKUP_MANIFEST_ENTRY, BACKUP_SETTINGS_ENTRY, METROQUEUE_TRANSITIONS_ENTRY, METROQUEUE_VIBES_ENTRY)
 
 /** Returns false when Metrolist did not write the manifest, and throws when this version cannot read the backup. */
 internal fun isReadableMetrolistBackup(manifest: String?): Boolean {

@@ -126,6 +126,8 @@ In **Backup & import**, choose **Import from another app** to merge a raw SQLite
 
 MetroQueue 1.6 for Android backs up a version 38 library with its Custom transitions beside it in `mix_transitions.json`. **Restore** and both imports read them (`MetroQueueTransitions.kt`) and store them under `ANY_QUEUE_MIX`, because 1.6 applied them wherever the two songs met; they play while "Mix in every queue" is on. A restore turns that on when 1.6 had Smart mix chosen, and an import leaves settings alone. A length in seconds becomes the nearest bar count at 120 BPM. Curves for the mid and high EQ bands are dropped, since a Custom curve only moves the low band. A transition that ends with its song needs that song in the backup, for its length. An import keeps a transition that was edited here later.
 
+The backup's `vibes.json` holds the user's own vibes in the format of the `customVibesJson` setting. A restore replaces the vibes here, and an import adds them, except where the same vibe was changed here later.
+
 The table lists Room schema versions that match the import queries. Backup packaging can vary by app release.
 
 | Reader | Database schemas |

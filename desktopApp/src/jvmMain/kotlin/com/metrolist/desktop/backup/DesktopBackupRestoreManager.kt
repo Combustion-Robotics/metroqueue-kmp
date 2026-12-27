@@ -13,6 +13,7 @@ import com.metrolist.shared.backup.BackupManifest
 import com.metrolist.shared.backup.BackupPlatform
 import com.metrolist.shared.backup.LEGACY_SETTINGS_ENTRY
 import com.metrolist.shared.backup.METROQUEUE_TRANSITIONS_ENTRY
+import com.metrolist.shared.backup.METROQUEUE_VIBES_ENTRY
 import com.metrolist.shared.backup.checkpointBackupDatabase
 import com.metrolist.shared.backup.copyLegacyBackupTables
 import com.metrolist.shared.backup.copyLimited
@@ -26,6 +27,7 @@ import com.metrolist.shared.backup.requireSupportedBackupDatabaseVersion
 import com.metrolist.shared.backup.requireSupportedFormat
 import com.metrolist.shared.backup.verifyRestoredDatabaseOpens
 import com.metrolist.shared.backup.withLegacyArtistNameAliases
+import com.metrolist.shared.backup.withMetroQueueVibes
 import com.metrolist.shared.db.DATABASE_VERSION
 import com.metrolist.shared.db.JdbcSQLiteDriver
 import com.metrolist.shared.db.MusicDatabase
@@ -148,7 +150,7 @@ object DesktopBackupRestoreManager {
                             BACKUP_DATABASE_ENTRY, "$BACKUP_DATABASE_ENTRY-wal" -> File(restoreDir, entry.name)
                             BACKUP_SETTINGS_ENTRY -> File(restoreDir, BACKUP_SETTINGS_ENTRY)
                             ArtistNameAliases.BACKUP_FILENAME -> File(restoreDir, ArtistNameAliases.BACKUP_FILENAME)
-                            METROQUEUE_TRANSITIONS_ENTRY -> File(restoreDir, METROQUEUE_TRANSITIONS_ENTRY)
+                            METROQUEUE_TRANSITIONS_ENTRY, METROQUEUE_VIBES_ENTRY -> File(restoreDir, entry.name)
                             LEGACY_SETTINGS_ENTRY -> File(restoreDir, LEGACY_SETTINGS_ENTRY).also { foundLegacySettings = true }
                             else -> null
                         }
@@ -164,8 +166,8 @@ object DesktopBackupRestoreManager {
                             }
                         extractedBytes += destination.outputStream().buffered().use { zip.copyLimited(it, limit) }
                         restrictToOwner(destination, directory = false)
-                        // Transitions are only restored into the backup's database.
-                        if (entry.name != METROQUEUE_TRANSITIONS_ENTRY) foundData = true
+                        // MetroQueue 1.6 only writes these beside a database.
+                        if (entry.name != METROQUEUE_TRANSITIONS_ENTRY && entry.name != METROQUEUE_VIBES_ENTRY) foundData = true
                     } else if (entry.name == "$BACKUP_DATABASE_ENTRY-shm") {
                         extractedBytes += zip.discard(BackupArchiveLimits.DATABASE_BYTES)
                     } else {
@@ -188,17 +190,8 @@ object DesktopBackupRestoreManager {
                 File(restoreDir, BACKUP_SETTINGS_ENTRY).writeText(json.encodeToString(PortableSettings.serializer(), portable))
                 restrictToOwner(File(restoreDir, BACKUP_SETTINGS_ENTRY), directory = false)
             }
-            File(restoreDir, ArtistNameAliases.BACKUP_FILENAME).takeIf(File::exists)?.let { aliases ->
-                val settingsFile = File(restoreDir, BACKUP_SETTINGS_ENTRY)
-                val settings =
-                    settingsFile.takeIf(File::exists)?.let {
-                        json.decodeFromString(PortableSettings.serializer(), it.readText())
-                    }
-                val portable = settings.withLegacyArtistNameAliases(aliases.readText())
-                settingsFile.writeText(json.encodeToString(PortableSettings.serializer(), portable))
-                restrictToOwner(settingsFile, directory = false)
-                aliases.delete()
-            }
+            moveIntoStagedSettings(ArtistNameAliases.BACKUP_FILENAME) { withLegacyArtistNameAliases(it) }
+            moveIntoStagedSettings(METROQUEUE_VIBES_ENTRY) { withMetroQueueVibes(it) }
             File(restoreDir, LEGACY_SETTINGS_ENTRY).delete()
             val transitions = File(restoreDir, METROQUEUE_TRANSITIONS_ENTRY)
             File(restoreDir, BACKUP_DATABASE_ENTRY).takeIf(File::exists)?.let { staged ->
@@ -213,6 +206,21 @@ object DesktopBackupRestoreManager {
             transitions.delete()
             if (arm) markRestoreReady()
         }.onFailure { restoreDir.deleteRecursively() }
+
+    private fun moveIntoStagedSettings(
+        entryName: String,
+        add: PortableSettings?.(String) -> PortableSettings,
+    ) {
+        val entry = File(restoreDir, entryName).takeIf(File::exists) ?: return
+        val settingsFile = File(restoreDir, BACKUP_SETTINGS_ENTRY)
+        val settings =
+            settingsFile.takeIf(File::exists)?.let {
+                json.decodeFromString(PortableSettings.serializer(), it.readText())
+            }
+        settingsFile.writeText(json.encodeToString(PortableSettings.serializer(), settings.add(entry.readText())))
+        restrictToOwner(settingsFile, directory = false)
+        entry.delete()
+    }
 
     fun applyPendingRestore(settings: Settings): Boolean =
         applyPendingRestore(settings) { verifyRestoredDatabaseOpens(getDatabaseBuilder(databaseFile)) }
