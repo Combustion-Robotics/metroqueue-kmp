@@ -10,7 +10,7 @@ A vibe is an animated pixel-art scene that fills the screen, optionally with mus
 
 ## Storage
 
-Vibes the user makes are JSON in the `customVibesJson` setting. Each vibe is decoded on its own: one that this version cannot read is skipped and the others still load. Saving any vibe then writes the list without the skipped one. Treat the names of `Sky`, `Layout`, `Particle` and `Foreground` as a file format and do not rename them.
+Vibes the user makes are JSON in the `customVibesJson` setting. Each vibe is decoded on its own: one that this version cannot read is skipped and the others still load. Saving any vibe then writes the list without the skipped one. Device Connect [syncs them](device-connect.md#playlists-transitions-and-vibes): save and delete through `CustomVibes`, which sets the change time and records deletions. Treat the names of `Sky`, `Layout`, `Particle` and `Foreground` as a file format and do not rename them.
 
 ## Music
 

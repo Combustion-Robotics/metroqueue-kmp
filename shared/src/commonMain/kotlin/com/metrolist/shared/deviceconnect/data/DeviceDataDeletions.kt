@@ -11,7 +11,7 @@ import kotlinx.atomicfu.locks.synchronized
 import kotlinx.serialization.json.Json
 import kotlin.time.Clock
 
-/** Remembers deleted playlists and transitions, so that syncing deletes them on the other devices instead of bringing them back. */
+/** Remembers deleted playlists, transitions and vibes, so that syncing deletes them on the other devices instead of bringing them back. */
 object DeviceDataDeletions {
     private const val MAX_ENTRIES = 500
     private val lock = SynchronizedObject()
@@ -31,7 +31,10 @@ object DeviceDataDeletions {
         }
     }
 
-    /** [mixingKey] is the playlist id its transitions were stored under; they are deleted with it. */
+    /**
+     * [mixingKey] is the playlist id its transitions were stored under; they are deleted with it. Also call this for a
+     * local playlist that became a YouTube playlist under the same [id]: the other devices then turn their copy into it.
+     */
     fun playlistDeleted(
         id: String,
         mixingKey: String,
@@ -48,6 +51,8 @@ object DeviceDataDeletions {
         val now = Clock.System.now().toEpochMilliseconds()
         add(DeviceDataVersions(transitions = mapOf(transitionKey(playlistKey, fromSongId, toSongId) to now)))
     }
+
+    fun vibeDeleted(id: String) = add(DeviceDataVersions(vibes = mapOf(id to Clock.System.now().toEpochMilliseconds())))
 }
 
 /** When this transition was deleted, on its own or together with its playlist. */
