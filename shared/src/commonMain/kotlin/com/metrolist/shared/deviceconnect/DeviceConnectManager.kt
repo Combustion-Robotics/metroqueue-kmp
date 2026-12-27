@@ -12,6 +12,11 @@
 package com.metrolist.shared.deviceconnect
 
 import androidx.compose.runtime.snapshotFlow
+import com.metrolist.shared.db.MusicDatabase
+import com.metrolist.shared.deviceconnect.data.DEVICE_DATA_VERSION
+import com.metrolist.shared.deviceconnect.data.DeviceDataMessage
+import com.metrolist.shared.deviceconnect.data.DeviceDataStore
+import com.metrolist.shared.deviceconnect.data.DeviceDataSync
 import com.metrolist.shared.settings.Settings
 import com.metrolist.shared.utils.Logger
 import com.metrolist.shared.utils.WHITESPACE_REGEX
@@ -54,6 +59,7 @@ import kotlinx.coroutines.sync.Semaphore
 import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
 import kotlinx.coroutines.withTimeoutOrNull
+import org.koin.mp.KoinPlatform
 import kotlin.concurrent.Volatile
 import kotlin.time.Duration.Companion.milliseconds
 import kotlin.time.TimeMark
@@ -83,6 +89,8 @@ class DeviceConnectManager
         private val localAddressProvider: () -> Set<String> = { getLocalIpV4Addresses().toSet() },
         private val pairingTimeSource: TimeSource = TimeSource.Monotonic,
         dispatcher: CoroutineDispatcher = Dispatchers.Default,
+        /** Null leaves the data sync out. */
+        dataStore: (() -> DeviceDataStore)? = null,
     ) {
         constructor(
             serverPort: Int = 0,
@@ -92,6 +100,7 @@ class DeviceConnectManager
             AccountIdentity::snapshot,
             { buildLocalDeviceInfo(localDeviceType) },
             requestedServerPort = serverPort,
+            dataStore = ::sharedDeviceDataStore,
         )
 
         enum class PeerState {
@@ -155,6 +164,7 @@ class DeviceConnectManager
         private val scope = CoroutineScope(SupervisorJob() + dispatcher)
         private val _state = MutableStateFlow(State())
         val state: StateFlow<State> = _state.asStateFlow()
+        private val dataSync = dataStore?.let { DeviceDataSync(scope, it, ::sendData) }
 
         @Volatile private var context: Any? = null
 
@@ -501,6 +511,29 @@ class DeviceConnectManager
                     connections.values.firstOrNull { it.device.id == deviceId && it.supportsPlayback() }
                 } ?: return false
             return session.queuePlayback(message)
+        }
+
+        private suspend fun sendData(
+            deviceId: String,
+            bytes: ByteArray,
+        ): Boolean {
+            val session =
+                stateMutex.withLock {
+                    connections.values.firstOrNull { it.device.id == deviceId && it.supportsData() }
+                } ?: return false
+            return session.sendData(bytes)
+        }
+
+        fun updateDataSync(enabled: Boolean) {
+            if (settings.deviceConnectSyncData == enabled) return
+            settings.deviceConnectSyncData = enabled
+            scope.launch {
+                val sessions = stateMutex.withLock { connections.values.filter { it.device.state == PeerState.CONNECTED } }
+                sessions.forEach { session ->
+                    runCatching { session.sendDeviceInfo() }.onFailure { session.close() }
+                    stateMutex.withLock { session.updateDataPeer() }
+                }
+            }
         }
 
         fun approvePairing(requestId: String) {
@@ -1300,9 +1333,30 @@ class DeviceConnectManager
             private val playbackReceiveMutex = Mutex()
             private var playbackTimeoutJob: Job? = null
 
+            @Volatile private var peerDataVersion = 0
+            private var syncsData = false
+            private val dataSendMutex = Mutex()
+            private val dataAssembler = DeviceConnectPlaybackAssembler(DEVICE_CONNECT_DATA_TIMEOUT_MS)
+
             fun supportsPlayback(): Boolean =
                 !closing && device.state == PeerState.CONNECTED &&
                     advertisedPlaybackVersion == DEVICE_CONNECT_PLAYBACK_VERSION && playbackVersion == DEVICE_CONNECT_PLAYBACK_VERSION
+
+            fun supportsData(): Boolean =
+                dataSync != null && settings.deviceConnectSyncData && peerDataVersion >= 1 &&
+                    !closing && device.state == PeerState.CONNECTED
+
+            /** Caller must hold [stateMutex]. */
+            fun updateDataPeer() {
+                val supported = supportsData()
+                if (supported == syncsData) return
+                syncsData = supported
+                if (supported) {
+                    dataSync?.connected(device.id)
+                } else if (connections.values.none { it.device.id == device.id && it.supportsData() }) {
+                    dataSync?.disconnected(device.id)
+                }
+            }
 
             private val logTag: String
                 get() = "[$connectionId]"
@@ -1428,7 +1482,7 @@ class DeviceConnectManager
                     }
                 lastInSeq = wire.seq
                 lastReceivedAt = nowMs()
-                if (wire.type != DcMessageTypes.PLAYBACK && wire.type != DcMessageTypes.PING && wire.type != DcMessageTypes.PONG) {
+                if (wire.type !in QUIET_MESSAGE_TYPES) {
                     logDebug("$logTag ← $safeType (enc, seq=${wire.seq})")
                 }
                 val payload =
@@ -1491,7 +1545,7 @@ class DeviceConnectManager
                     }
 
                     is PlaybackChunkPayload -> {
-                        onPlaybackChunk(payload)
+                        if (wire.type == DcMessageTypes.DATA) onDataChunk(payload) else onPlaybackChunk(payload)
                     }
 
                     is PingPayload -> {
@@ -2143,6 +2197,8 @@ class DeviceConnectManager
                         playbackPeers.remove(device.id)
                         remote.onPeerDisconnected(device.id, intentional = true)
                     }
+                    peerDataVersion = payload.dataVersion
+                    updateDataPeer()
                 }
             }
 
@@ -2201,6 +2257,42 @@ class DeviceConnectManager
                 }
             }
 
+            /** Runs only in the session's collector, so the chunks arrive in order. */
+            private suspend fun onDataChunk(payload: PlaybackChunkPayload) {
+                if (closing || dataSync == null) return
+                val message =
+                    try {
+                        val bytes = dataAssembler.accept(payload, nowMs()) ?: return
+                        DcJson.decodeFromString<DeviceDataMessage>(bytes.decodeToString(throwOnInvalidSequence = true))
+                    } catch (_: Exception) {
+                        protocolViolation("invalid data message")
+                        return
+                    }
+                // The peer can answer before this device has finished turning the sync on, and still send after turning it off.
+                stateMutex.withLock {
+                    updateDataPeer()
+                    if (syncsData) dataSync.received(device.id, message)
+                }
+            }
+
+            suspend fun sendData(bytes: ByteArray): Boolean {
+                if (!supportsData() || !ensureSessionIdentityCurrent()) return false
+                return try {
+                    dataSendMutex.withLock {
+                        // Playback messages may go between two chunks, so a large playlist doesn't delay them.
+                        for (chunk in chunkDeviceConnectPlayback(bytes)) {
+                            if (closing || !ensureSessionIdentityCurrent()) return false
+                            sendEncrypted(DcMessageTypes.DATA, chunk)
+                        }
+                    }
+                    true
+                } catch (_: Exception) {
+                    close()
+                    currentCoroutineContext().ensureActive()
+                    false
+                }
+            }
+
             private suspend fun onPing(payload: PingPayload) {
                 sendPostAuthEncrypted(DcMessageTypes.PONG, PongPayload(payload.t))
             }
@@ -2228,6 +2320,7 @@ class DeviceConnectManager
                         playbackVersion = advertisedPlaybackVersion,
                         supportsPlaybackClock = true,
                         supportsPlaybackPitch = true,
+                        dataVersion = if (dataSync != null && settings.deviceConnectSyncData) DEVICE_DATA_VERSION else 0,
                     ),
                 )
             }
@@ -2272,7 +2365,7 @@ class DeviceConnectManager
                 val text = DcJson.encodeToString(wire)
                 check(text.encodeToByteArray().size <= DEVICE_CONNECT_MAX_FRAME_BYTES) { "oversized outbound frame" }
                 channel.send(text)
-                if (type != DcMessageTypes.PLAYBACK && type != DcMessageTypes.PING && type != DcMessageTypes.PONG) {
+                if (type !in QUIET_MESSAGE_TYPES) {
                     logDebug("$logTag → $type (enc, seq=$sentSeq)")
                 }
             }
@@ -2338,6 +2431,12 @@ class DeviceConnectManager
                         discoveredEndpoints.failed(id, device.host, device.port)
                     }
                     connections.remove(connectionId)
+                    if (syncsData) {
+                        syncsData = false
+                        // What this session had not delivered yet goes to the remaining one.
+                        val remaining = connections.values.any { it.device.id == id && it.supportsData() }
+                        if (remaining) dataSync?.connected(id) else dataSync?.disconnected(id)
+                    }
                     val connectedSession =
                         connections.values.firstOrNull {
                             it.device.id == id && it.device.state == PeerState.CONNECTED && !it.closing
@@ -2721,6 +2820,8 @@ class DeviceConnectManager
         companion object {
             internal val FIXED_SERVER_PORTS = 1024..65535
             const val SERVICE_TYPE = "_metrolist-connect._tcp."
+            private val QUIET_MESSAGE_TYPES =
+                setOf(DcMessageTypes.PLAYBACK, DcMessageTypes.DATA, DcMessageTypes.PING, DcMessageTypes.PONG)
             private const val PING_INTERVAL = 5_000L
             private const val AUTO_CONNECT_YIELD = 2_000L
             private const val HEARTBEAT_TIMEOUT = 20_000L
@@ -2742,6 +2843,8 @@ class DeviceConnectManager
             private const val MAX_LOG_CHARS = 64 * 1_024
         }
     }
+
+internal fun sharedDeviceDataStore() = DeviceDataStore(KoinPlatform.getKoin().get<MusicDatabase>())
 
 private fun formatTimestampMs(epochMs: Long): String {
     val totalSeconds = epochMs / 1000

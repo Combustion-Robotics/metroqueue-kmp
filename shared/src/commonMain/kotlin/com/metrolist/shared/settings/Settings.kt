@@ -95,8 +95,10 @@ import com.metrolist.shared.constants.DesktopStoppedDownloadIdsJsonKey
 import com.metrolist.shared.constants.DesktopWindowPlacementKey
 import com.metrolist.shared.constants.DesktopWindowPositionKey
 import com.metrolist.shared.constants.DeviceConnectDefaultDeviceIdKey
+import com.metrolist.shared.constants.DeviceConnectDeletionsJsonKey
 import com.metrolist.shared.constants.DeviceConnectExperimentalEnabledKey
 import com.metrolist.shared.constants.DeviceConnectServerPortKey
+import com.metrolist.shared.constants.DeviceConnectSyncDataKey
 import com.metrolist.shared.constants.DevtoolsBenchmarkClientsKey
 import com.metrolist.shared.constants.DevtoolsPlaybackClientKey
 import com.metrolist.shared.constants.DevtoolsUnlockedKey
@@ -942,6 +944,8 @@ class Settings(
     var deviceConnectPairedDevices by preference("")
     var deviceConnectDefaultDeviceId by preference(DeviceConnectDefaultDeviceIdKey, "")
     var deviceConnectServerPort by preference(DeviceConnectServerPortKey, 0)
+    var deviceConnectSyncData by preference(DeviceConnectSyncDataKey, true)
+    var deviceConnectDeletionsJson by preference(DeviceConnectDeletionsJsonKey, "")
     var sendspinCredentials by preference(SendspinCredentialsKey, "")
 
     var remoteApiEnabled by preference(RemoteApiEnabledKey, false)
@@ -1691,6 +1695,8 @@ class Settings(
                     IosCustomFontRevisionKey,
                     "deviceConnectEnabled",
                     DeviceConnectExperimentalEnabledKey,
+                    DeviceConnectSyncDataKey,
+                    DeviceConnectDeletionsJsonKey,
                     RemoteApiEnabledKey,
                     RemoteApiMcpEnabledKey,
                     RemoteApiAllowNetworkKey,

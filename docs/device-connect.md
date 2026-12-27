@@ -84,6 +84,20 @@ A `REPLACE_QUEUE` command carries `recommendationsLocked` to keep a selected-son
 
 iOS Bonjour discovery admits at most 128 queued, resolving or resolved services, starts at most 32 resolvers at once, and starts queued services when a resolver finishes or is removed. The shared manager retains up to 128 unpaired peers without active connections. Paired peers and active sessions are preserved. Removing a peer releases its endpoint metadata, and callbacks from replaced resolvers cannot publish new results.
 
+## Playlists and transitions
+
+Paired devices keep local playlists and custom transitions equal over the same encrypted link, in `deviceconnect/data/`. "Sync playlists and transitions" turns it off and is on by default. A device that takes part sends `dataVersion` 1 in its `DEVICE_INFO`. Send `DATA` frames only to peers that do: older versions close the connection on an unknown message type. Later versions of the format may only add optional fields.
+
+Once both sides support it, each sends the last change time of every item it holds and its recorded deletions, and each answers with the items the other lacks. Later changes follow about two seconds after they are stored. A device passes on what it receives, so two devices that never meet still sync through a third. `DATA` uses the playback chunk format with its own assembler, and playback messages may go between its chunks.
+
+The newer copy of a playlist or transition replaces the older one as a whole. A deletion wins over changes made before it. Times come from each device's clock, so a device with a wrong clock can win or lose unfairly. Every edit of a local playlist must therefore update `lastUpdateTime`, and every deletion of a local playlist or a transition must be recorded in `DeviceDataDeletions`, which keeps the newest 500 of each kind. Deletions are left out of backups. An item that is stored although it was deleted later than it changed came from a restored backup, so it counts as changed now and returns on all devices.
+
+Playlists sync when they are editable and stored on the device, including device copies of YouTube playlists. YouTube playlists sync through the account, and automatic playlists stay local. Device files are not sent. A device keeps its own files in a playlist it receives, each behind the song it followed. Covers sync when they have a web address.
+
+A local playlist that is uploaded to YouTube keeps its id and gets a `browseId`. Record its old local form with `DeviceDataDeletions.playlistDeleted(id, id)` once the upload is stored. The deletion then goes out with the YouTube id in `uploaded`, and the other devices turn their copy into that YouTube playlist, along with its transitions, pin, Mix and download settings. Device files move to a new local playlist there. A copy that was edited after the upload stays as it is.
+
+Transitions sync for every playlist id, including YouTube playlists. Whether a playlist plays with Mix stays a setting of each device.
+
 ## Transport and account identity
 
 Admission allows two unauthenticated incoming connections per source and four total. Preserve capacity for authenticated/outgoing peers. Discovery retains alternate endpoints and does not replace a live authenticated endpoint with advertisements.
