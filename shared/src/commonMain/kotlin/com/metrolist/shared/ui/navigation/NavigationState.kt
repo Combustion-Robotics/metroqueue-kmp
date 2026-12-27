@@ -89,6 +89,7 @@ internal val navigationSavedStateConfiguration =
                     subclass(Screen.Devtools::class, Screen.Devtools.serializer())
                     subclass(Screen.PlaybackBenchmark::class, Screen.PlaybackBenchmark.serializer())
                     subclass(Screen.AutoPlaylist::class, Screen.AutoPlaylist.serializer())
+                    subclass(Screen.PhoneLibrary::class, Screen.PhoneLibrary.serializer())
                 }
                 polymorphicDefaultSerializer(NavKey::class) { route ->
                     if (route is Screen) screenAsNavKeySerializer else null

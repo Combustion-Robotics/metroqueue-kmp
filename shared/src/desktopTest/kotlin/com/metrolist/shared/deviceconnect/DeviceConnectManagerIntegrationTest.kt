@@ -1260,6 +1260,72 @@ class DeviceConnectManagerIntegrationTest {
         }
 
     @Test
+    fun signedOutTvPairsWithASignedInDeviceAndReceivesItsLibrary() =
+        runBlocking {
+            val identity = signedIdentity("phone-account")
+            val phone = manager(Settings(MapSettings()), { identity }, LEFT_INFO)
+            val tv = manager(Settings(MapSettings()), ::anonymousIdentity, RIGHT_INFO)
+            tv.isTv = true
+            val song =
+                SongItem(
+                    "song",
+                    "Song",
+                    "https://example.com/a.jpg",
+                    emptyList(),
+                    null,
+                    duration = 300,
+                    libraryRemoveToken = "account token",
+                )
+            val songs = List(9_000) { song.copy(id = "song-$it-${it * 7919}") }
+            phone.librarySource = { playlistId ->
+                when (playlistId) {
+                    null -> PhoneLibrary(likedSongs = songs).encode()
+                    "playlist" -> PhoneLibrary.encodeSongs(listOf(song))
+                    else -> null
+                }
+            }
+            try {
+                val link = connect(phone, tv)
+                val phoneRequest = phone.awaitPairingRequest(RIGHT_ID, requiresApproval = true)
+                val tvRequest = tv.awaitPairingRequest(LEFT_ID, requiresApproval = true)
+                assertEquals(phoneRequest.sas, tvRequest.sas)
+                assertTrue(phoneRequest.sharesLibrary)
+                assertFalse(tvRequest.sharesLibrary)
+                assertNull(tv.requestLibrary(LEFT_ID))
+                phone.approvePairing(phoneRequest.requestId)
+                tv.approvePairing(tvRequest.requestId)
+                phone.awaitConnectedAndPaired(RIGHT_ID)
+                tv.awaitConnectedAndPaired(LEFT_ID)
+                withTimeout(TEST_TIMEOUT_MS.milliseconds) { tv.libraryDevices.first { LEFT_ID in it } }
+
+                val library = PhoneLibrary.decode(checkNotNull(tv.requestLibrary(LEFT_ID)))
+                assertEquals(songs.map { it.id }, library?.likedSongs?.map { it.id })
+                assertNull(library?.likedSongs?.first()?.libraryRemoveToken)
+                assertEquals(
+                    listOf("song"),
+                    PhoneLibrary.decodeSongs(checkNotNull(tv.requestLibrary(LEFT_ID, "playlist")))?.map { it.id },
+                )
+                assertNull(tv.requestLibrary(LEFT_ID, "unknown"))
+                assertTrue(tv.isConnectedTo(LEFT_ID))
+                // A library never flows from the TV to the phone.
+                assertTrue(phone.libraryDevices.value.isEmpty())
+
+                link.left.close()
+                withTimeout(TEST_TIMEOUT_MS.milliseconds) { tv.libraryDevices.first { it.isEmpty() } }
+                phone.awaitSessionClosed(RIGHT_ID)
+                connect(phone, tv)
+                withTimeout(TEST_TIMEOUT_MS.milliseconds) { tv.libraryDevices.first { LEFT_ID in it } }
+                phone.awaitConnectedAndPaired(RIGHT_ID)
+                assertTrue(
+                    tv.state.value.pairingRequests
+                        .isEmpty(),
+                )
+            } finally {
+                release(phone, tv)
+            }
+        }
+
+    @Test
     fun newPairingRejectsDifferentAndMixedAccountStates() =
         runBlocking {
             val cases =

@@ -22,6 +22,8 @@ data class ApiClient(
     val tokenHash: String,
     val createdAt: Long,
     val lastUsedAt: Long? = null,
+    /** Paired through the browser remote, which limits what the client can do. See [BrowserRemote]. */
+    val isBrowser: Boolean = false,
 )
 
 /** A freshly added client with its token, the only time the token is available. */
@@ -42,11 +44,14 @@ class ApiClientStore(
     fun clients(): List<ApiClient> = read(settings.remoteApiClients)
 
     /** Returns null when the name is blank or the client limit is reached. */
-    fun add(name: String): NewApiClient? {
+    fun add(
+        name: String,
+        isBrowser: Boolean = false,
+    ): NewApiClient? {
         val clean = name.trim().take(MAX_NAME_LENGTH)
         if (clean.isEmpty()) return null
         val token = randomHex(TOKEN_BYTES)
-        val client = ApiClient(randomHex(ID_BYTES), clean, hash(token), now())
+        val client = ApiClient(randomHex(ID_BYTES), clean, hash(token), now(), isBrowser = isBrowser)
         synchronized(lock) {
             val current = read(settings.remoteApiClients)
             if (current.size >= MAX_CLIENTS) return null

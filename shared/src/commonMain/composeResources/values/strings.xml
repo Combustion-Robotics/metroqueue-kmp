@@ -2075,6 +2075,16 @@
     <string name="device_connect_pair_same_account_message">%1$s uses the same account. Approve this device?</string>
     <string name="device_connect_pair_code_message">Confirm this code matches on %1$s, then approve on both devices.</string>
     <string name="device_connect_pair_code_accessibility">Pairing code: %1$s</string>
+    <!-- Translators: Shown on a signed-in device while it pairs with a TV that is signed out. %1$s is the name of the TV. -->
+    <string name="device_connect_pair_library_message">%1$s is a TV without an account. It will show your library, including private playlists, and keep a copy until you forget this device on the TV.</string>
+    <!-- Translators: Title of a page on a signed-out TV that shows the library of a paired device. %1$s is the name of that device. -->
+    <string name="device_connect_library_title">Library of %1$s</string>
+    <!-- Translators: Shown on a signed-out TV when a page of a paired device's library is not on the TV. %1$s is the name of that device. -->
+    <string name="device_connect_library_not_loaded">This is not on the TV yet. Open Metrolist on %1$s to load it.</string>
+    <!-- Translators: Name of the Android notification category for codes that pair another device or a web browser. -->
+    <string name="pairing_requests">Pairing requests</string>
+    <!-- Translators: Title of a notification. %1$s is the name of the device or web browser; %2$s is the pairing code. -->
+    <string name="pairing_notification_title">Pair with %1$s: %2$s</string>
     <string name="device_connect_waiting_peer">Waiting for the other device…</string>
     <string name="device_connect_forget">Forget</string>
     <string name="device_connect_forget_failed">Could not save that the device was forgotten. Reopen Metrolist and check that it is no longer paired.</string>
@@ -6534,4 +6544,34 @@
     <string name="vibe_starry_lake">Starry lake</string>
     <!-- Translators: Name of a built-in vibe. -->
     <string name="vibe_spring_blossoms">Spring blossoms</string>
+    <!-- Browser remote: a web page, served by the app, that controls playback from a browser on another device -->
+    <string name="browser_remote">Browser remote</string>
+    <string name="browser_remote_summary">Control playback and the queue from a web browser on the same network. A new browser needs a code that this app shows.</string>
+    <!-- Translators: "Allow other devices" is the title of another switch on the same page (remote_api_allow_network). -->
+    <string name="browser_remote_this_device_summary">Control playback and the queue from a web browser. Turn on "Allow other devices" to use it from another device.</string>
+    <string name="browser_remote_address">Browser remote address</string>
+    <string name="browser_remote_pair_message">Enter this code in the browser. If you did not open the browser remote, choose Cancel.</string>
+    <string name="browser_remote_pair">Pair this browser</string>
+    <string name="browser_remote_enter_code">Enter the code shown in the app.</string>
+    <string name="browser_remote_new_code">New code</string>
+    <string name="browser_remote_wrong_code">That code is not right.</string>
+    <string name="browser_remote_code_expired">The code is no longer valid. Request a new one.</string>
+    <string name="browser_remote_too_many_tries">Too many tries. Wait a few minutes, then request a new code.</string>
+    <string name="browser_remote_too_many_clients">The app has too many clients. Revoke one in the remote API settings.</string>
+    <string name="browser_remote_unreachable">Cannot reach the app. Check that it is open and on the same network.</string>
+    <string name="browser_remote_failed">That did not work. Try again.</string>
+    <string name="browser_remote_nothing_playing">Nothing is playing</string>
+    <string name="browser_remote_nothing_playing_hint">Search for a song or start one in the app</string>
+    <string name="browser_remote_seek">Playback position</string>
+    <string name="browser_remote_queue_empty">The queue is empty</string>
+    <string name="browser_remote_clear_queue">Clear queue</string>
+    <string name="browser_remote_clear_queue_message">This removes every song except the current one.</string>
+    <!-- Translators: heading above the songs that the user added to the queue by hand. -->
+    <string name="browser_remote_next_in_queue">Next in queue</string>
+    <!-- Translators: heading above the coming songs of the playlist or album %1$s. -->
+    <string name="browser_remote_next_from">Next from %1$s</string>
+    <string name="browser_remote_search_hint">Find a song to play or add to the queue</string>
+    <string name="browser_remote_searching">Searching…</string>
+    <string name="browser_remote_search_failed">The search failed. Try again.</string>
+    <string name="browser_remote_added">Added to queue</string>
 </resources>

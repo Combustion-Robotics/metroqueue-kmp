@@ -7,6 +7,8 @@ package com.metrolist.android.di
 
 import coil3.ImageLoader
 import coil3.imageLoader
+import com.metrolist.android.deviceconnect.AndroidDeviceConnect
+import com.metrolist.android.deviceconnect.PhoneLibraries
 import com.metrolist.android.playback.AudioCacheManager
 import com.metrolist.android.playback.ExoPlaybackBenchmarkPlayer
 import com.metrolist.android.playback.PlayerConnection
@@ -102,6 +104,8 @@ fun appModule(beforeDatabaseOpen: () -> Unit) =
                 imageLoader = get(),
             )
         }
+
+        single { PhoneLibraries(androidContext(), AndroidDeviceConnect.manager, get()) }
 
         single {
             val innerTube = get<InnerTube>()

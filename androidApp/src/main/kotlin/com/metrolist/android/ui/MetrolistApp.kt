@@ -207,6 +207,7 @@ import com.metrolist.android.ui.screens.HomeSectionScreen
 import com.metrolist.android.ui.screens.IntegrationsScreen
 import com.metrolist.android.ui.screens.LibraryScreen
 import com.metrolist.android.ui.screens.LoginScreen
+import com.metrolist.android.ui.screens.PhoneLibraryScreen
 import com.metrolist.android.ui.screens.PlaylistScreen
 import com.metrolist.android.ui.screens.PodcastScreen
 import com.metrolist.android.ui.screens.RecognitionHistoryScreen
@@ -300,6 +301,7 @@ import com.metrolist.shared.playback.PlaybackSnackbarEvents
 import com.metrolist.shared.playlist.PlaylistCollaboration
 import com.metrolist.shared.playlistimport.PlaylistImportProgressCard
 import com.metrolist.shared.playlistimport.PlaylistImportStatusManager
+import com.metrolist.shared.remoteapi.BrowserRemotePairingHost
 import com.metrolist.shared.remoteapi.RemoteApiHost
 import com.metrolist.shared.scrobble.ScrobbleSessions
 import com.metrolist.shared.settings.MiniPlayerType
@@ -500,6 +502,7 @@ fun MetrolistApp(
         val playerBackgroundOpaque = MaterialTheme.colorScheme.surfaceContainer.alpha == 1f
         val deviceConnectState by AndroidDeviceConnect.manager.state.collectAsState()
         SendspinPairingHost()
+        BrowserRemotePairingHost()
         DeviceConnectPairingHost(
             state = deviceConnectState,
             onApprovePairing = AndroidDeviceConnect.manager::approvePairing,
@@ -2748,6 +2751,7 @@ fun getEntryProvider(
                     navigator.navigate(Screen.Library)
                     navigator.navigate(Screen.AutoPlaylist(type))
                 },
+                onNavigateToPhoneLibrary = { deviceId -> navigator.navigate(Screen.PhoneLibrary(deviceId)) },
             )
         }
 
@@ -2913,6 +2917,18 @@ fun getEntryProvider(
                 onArtistClick = { artistId -> navigator.navigate(Screen.Artist(artistId)) },
                 onAlbumClick = { albumId -> navigator.navigate(Screen.Album(albumId)) },
                 onOpenDownloadQueue = { navigator.navigate(Screen.Downloads) },
+            )
+        }
+
+        entry<Screen.PhoneLibrary>(metadata = navTabMetadata) { library ->
+            PhoneLibraryScreen(
+                deviceId = library.deviceId,
+                playlistId = library.playlistId,
+                onBackClick = { navigator.goBack() },
+                onNavigateToAlbum = { albumId -> navigator.navigate(Screen.Album(albumId)) },
+                onNavigateToArtist = { artistId -> navigator.navigate(Screen.Artist(artistId)) },
+                onNavigateToPodcast = { podcastId -> navigator.navigate(Screen.Podcast(podcastId)) },
+                onOpenPlaylist = { playlistId -> navigator.navigate(library.copy(playlistId = playlistId)) },
             )
         }
 

@@ -5,6 +5,7 @@
 
 package com.metrolist.shared.remoteapi
 
+import com.metrolist.shared.deviceconnect.isDeviceConnectAllowedClientAddress
 import io.ktor.http.ContentType
 import io.ktor.http.HttpHeaders
 import io.ktor.http.HttpStatusCode
@@ -18,6 +19,7 @@ import io.ktor.server.request.contentLength
 import io.ktor.server.request.httpMethod
 import io.ktor.server.request.path
 import io.ktor.server.request.receiveChannel
+import io.ktor.server.response.header
 import io.ktor.server.response.respond
 import io.ktor.server.response.respondText
 import io.ktor.server.routing.route
@@ -74,17 +76,24 @@ actual class RemoteApiServer {
                                         method = call.request.httpMethod.value,
                                         path = call.request.path(),
                                         fromLoopback = call.isFromLoopback(),
-                                        hasOrigin = call.request.headers[HttpHeaders.Origin] != null,
+                                        origin = call.request.headers[HttpHeaders.Origin],
                                         authorization = call.request.headers[HttpHeaders.Authorization],
                                         mcpProtocolVersion = call.request.headers["MCP-Protocol-Version"],
+                                        host = call.request.headers[HttpHeaders.Host],
+                                        fromLocalNetwork = call.isFromLocalNetwork(),
                                         readBody = { call.readBodyWithinLimit() },
                                     )
                                 val response = handler(request)
+                                response.headers.forEach { (name, value) -> call.response.header(name, value) }
                                 val body = response.body
                                 if (body == null) {
                                     call.respond(HttpStatusCode.fromValue(response.status))
                                 } else {
-                                    call.respondText(body, ContentType.Application.Json, HttpStatusCode.fromValue(response.status))
+                                    call.respondText(
+                                        body,
+                                        ContentType.parse(response.contentType),
+                                        HttpStatusCode.fromValue(response.status),
+                                    )
                                 }
                             }
                         }
@@ -143,6 +152,9 @@ actual class RemoteApiServer {
 // The peer address decides this, not a header, so a proxy header cannot make a remote request look local.
 private fun ApplicationCall.isFromLoopback(): Boolean =
     runCatching { InetAddress.getByName(request.local.remoteAddress).isLoopbackAddress }.getOrDefault(false)
+
+// The browser remote answers unpaired devices, so it must not reach beyond the local network when the port is public.
+private fun ApplicationCall.isFromLocalNetwork(): Boolean = isDeviceConnectAllowedClientAddress(request.local.remoteAddress)
 
 // Content-Length is only a hint and chunked bodies have none, so the limit is enforced on the bytes actually read.
 private suspend fun ApplicationCall.readBodyWithinLimit(): String? {

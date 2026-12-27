@@ -24,6 +24,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.toArgb
 import coil3.BitmapImage
+import coil3.PlatformContext
 import coil3.SingletonImageLoader
 import coil3.compose.LocalPlatformContext
 import coil3.request.ImageRequest
@@ -320,20 +321,21 @@ fun getGradientColors(accentColor: Color): List<Color> {
 fun rememberArtworkSeedColor(url: String?): Color? {
     val context = LocalPlatformContext.current
     var color by remember(url) { mutableStateOf<Color?>(null) }
-    LaunchedEffect(url) {
-        color =
-            url?.let {
-                runCatching {
-                    val request =
-                        ImageRequest
-                            .Builder(context)
-                            .artworkColors(it)
-                            .build()
-                    val result = SingletonImageLoader.get(context).execute(request) as? SuccessResult
-                    val bitmap = (result?.image as? BitmapImage)?.bitmap
-                    withContext(Dispatchers.Default) { bitmap?.let(ThemeColorExtractor()::extractSeedColor) }
-                }.getOrNull()
-            }
-    }
+    LaunchedEffect(url) { color = url?.let { artworkSeedColor(context, it) } }
     return color
 }
+
+internal suspend fun artworkSeedColor(
+    context: PlatformContext,
+    url: String,
+): Color? =
+    runCatching {
+        val request =
+            ImageRequest
+                .Builder(context)
+                .artworkColors(url)
+                .build()
+        val result = SingletonImageLoader.get(context).execute(request) as? SuccessResult
+        val bitmap = (result?.image as? BitmapImage)?.bitmap
+        withContext(Dispatchers.Default) { bitmap?.let(ThemeColorExtractor()::extractSeedColor) }
+    }.getOrNull()
