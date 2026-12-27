@@ -1501,6 +1501,10 @@ class Settings(
                         if (AnimatedArtworkCacheSizeKey !in legacy && (canvasLimit != null || coverLimit != null)) {
                             legacy[AnimatedArtworkCacheSizeKey] = combinedAnimatedArtworkCacheLimit(canvasLimit, coverLimit)
                         }
+                        // MetroQueue 1.6's Smart mix covered every queue and used the crossfade switch as its own.
+                        if (legacy.remove("mixMode") == "SMART" && legacy["crossfadeEnabled"]?.let(::legacyBoolean) == true) {
+                            legacy[MixAnyQueueKey] = true
+                        }
                         if (legacy.remove("pureBlack")?.let(::legacyBoolean) == true) {
                             legacy["themeMode"] = ThemeMode.PURE_BLACK.name
                         }
