@@ -4,6 +4,7 @@ internal const val DEVICE_CONNECT_PLAYBACK_VERSION = 5
 internal const val DEVICE_CONNECT_PLAYBACK_CHUNK_BYTES = 24 * 1024
 internal const val DEVICE_CONNECT_MAX_PLAYBACK_BYTES = 8 * 1024 * 1024
 internal const val DEVICE_CONNECT_PLAYBACK_TIMEOUT_MS = 10_000L
+internal const val DEVICE_CONNECT_DATA_TIMEOUT_MS = 60_000L
 
 internal fun chunkDeviceConnectPlayback(bytes: ByteArray): Sequence<PlaybackChunkPayload> {
     require(bytes.isNotEmpty() && bytes.size <= DEVICE_CONNECT_MAX_PLAYBACK_BYTES)
@@ -21,7 +22,9 @@ internal fun chunkDeviceConnectPlayback(bytes: ByteArray): Sequence<PlaybackChun
     }
 }
 
-internal class DeviceConnectPlaybackAssembler {
+internal class DeviceConnectPlaybackAssembler(
+    private val timeoutMs: Long = DEVICE_CONNECT_PLAYBACK_TIMEOUT_MS,
+) {
     private var first: PlaybackChunkPayload? = null
     private var bytes: ByteArray? = null
     private var nextIndex = 0
@@ -59,7 +62,7 @@ internal class DeviceConnectPlaybackAssembler {
                 require(chunk.index == 0)
                 first = chunk.copy(data = "")
                 bytes = ByteArray(chunk.totalBytes)
-                deadlineMs = nowMs + DEVICE_CONNECT_PLAYBACK_TIMEOUT_MS
+                deadlineMs = nowMs + timeoutMs
             }
             val header = checkNotNull(first)
             require(chunk.messageId == header.messageId && chunk.count == header.count && chunk.totalBytes == header.totalBytes)

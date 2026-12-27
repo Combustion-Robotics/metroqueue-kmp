@@ -229,6 +229,7 @@ interface PlaylistDao {
         if (from == to) return
         normalizePositions(playlistId, mappings)
         move(playlistId, from, to)
+        updatePlaylistLastUpdated(playlistId)
     }
 
     @Transaction
@@ -410,6 +411,9 @@ interface PlaylistDao {
 
     @Query("SELECT * FROM playlist ORDER BY name")
     fun allPlaylists(): Flow<List<PlaylistEntity>>
+
+    @Query("SELECT * FROM playlist")
+    suspend fun allPlaylistEntities(): List<PlaylistEntity>
 
     @Query("SELECT COALESCE(MAX(position) + 1, 0) FROM playlist_song_map WHERE playlistId = :playlistId")
     suspend fun nextPlaylistPosition(playlistId: String): Int

@@ -32,6 +32,7 @@ object DcMessageTypes {
     const val PLAYBACK = "playback"
     const val LIBRARY_REQUEST = "library_request"
     const val LIBRARY = "library"
+    const val DATA = "data"
     const val PING = "ping"
     const val PONG = "pong"
     const val BYE = "bye"
@@ -48,13 +49,14 @@ object DcMessageTypes {
             PLAYBACK,
             LIBRARY_REQUEST,
             LIBRARY,
+            DATA,
             PING,
             PONG,
             BYE,
         )
 
     /** Frequent messages that would push everything else out of the log. */
-    internal val UNLOGGED_TYPES = setOf(PLAYBACK, LIBRARY, PING, PONG)
+    internal val UNLOGGED_TYPES = setOf(PLAYBACK, LIBRARY, DATA, PING, PONG)
 }
 
 /** Encrypted sequence numbers increase per sender; zero is reserved for cleartext handshakes. */
@@ -136,6 +138,8 @@ data class DeviceInfoPayload(
     val supportsPlaybackPitch: Boolean = false,
     val deviceType: String = DeviceConnectDeviceType.UNKNOWN.wireName,
     val sharesLibrary: Boolean = false,
+    /** 0 on devices that don't sync playlists and transitions, or have it turned off. */
+    val dataVersion: Int = 0,
 )
 
 @Serializable
@@ -195,7 +199,7 @@ fun decodePayload(
         DcMessageTypes.PAIR_COMMIT -> DcJson.decodeFromString<PairCommitPayload>(json)
         DcMessageTypes.AUTH_RESULT -> DcJson.decodeFromString<AuthResultPayload>(json)
         DcMessageTypes.DEVICE_INFO -> DcJson.decodeFromString<DeviceInfoPayload>(json)
-        DcMessageTypes.PLAYBACK -> DcJson.decodeFromString<PlaybackChunkPayload>(json)
+        DcMessageTypes.PLAYBACK, DcMessageTypes.DATA -> DcJson.decodeFromString<PlaybackChunkPayload>(json)
         DcMessageTypes.LIBRARY_REQUEST -> DcJson.decodeFromString<LibraryRequestPayload>(json)
         DcMessageTypes.LIBRARY -> DcJson.decodeFromString<LibraryChunkPayload>(json)
         DcMessageTypes.PING -> DcJson.decodeFromString<PingPayload>(json)
