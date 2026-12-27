@@ -5,6 +5,7 @@ package com.metrolist.shared.ui.mobile
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
+import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
@@ -63,6 +64,7 @@ import com.metrolist.shared.ui.menu.podcastMediaMenuModel
 import com.metrolist.shared.ui.menu.rememberDeleteUploadAction
 import com.metrolist.shared.ui.menu.rememberSongWithAlbum
 import com.metrolist.shared.ui.menu.rememberSpeedDialToggle
+import com.metrolist.shared.ui.menu.smartReorderMenuActions
 import com.metrolist.shared.ui.menu.songMediaMenuModel
 import com.metrolist.shared.ui.menu.withMediaMenuSongs
 import com.metrolist.shared.ui.playback.PlaybackController
@@ -108,6 +110,7 @@ internal fun MobileItemMenu(
     playbackController: PlaybackController,
     playerSession: PlayerSession,
     listenTogetherManager: ListenTogetherManager,
+    snackbarHostState: SnackbarHostState,
     downloadedSongIds: Set<String>,
     onDownloadSong: (SongItem) -> Unit,
     onRemoveDownloads: (List<String>) -> Unit,
@@ -320,6 +323,18 @@ internal fun MobileItemMenu(
                             },
                         additionalActions =
                             mixingMenuActions(item.id) +
+                                smartReorderMenuActions(item.id) {
+                                    onDismiss()
+                                    scope.launch {
+                                        try {
+                                            playSmartReordered(item, ::resolveSongs, playbackController, database, snackbarHostState)
+                                        } catch (error: CancellationException) {
+                                            throw error
+                                        } catch (_: Exception) {
+                                            onError(errorText)
+                                        }
+                                    }
+                                }.takeUnless { isGuest }.orEmpty() +
                                 if (!canEditPlaylist && !item.id.startsWith("auto:")) {
                                     listOf(
                                         action(
