@@ -98,7 +98,8 @@ internal class DeviceDataStore(
 ) {
     private val dao get() = database.dao()
 
-    fun changes(): Flow<Unit> = combine(dao.allPlaylists(), dao.allMixingTransitions(), snapshotFlow { Settings.shared.customVibesJson }) { _, _, _ -> }
+    fun changes(): Flow<Unit> =
+        combine(dao.allPlaylists(), dao.allMixingTransitions(), snapshotFlow { Settings.shared.customVibesJson }) { _, _, _ -> }
 
     suspend fun snapshot(): DeviceDataSnapshot {
         // Read before the rows: a deletion is recorded only after its row is gone.
