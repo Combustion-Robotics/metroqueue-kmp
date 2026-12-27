@@ -8,11 +8,13 @@ import com.metrolist.shared.db.entities.SongTempo
 import com.metrolist.shared.generated.resources.Res
 import com.metrolist.shared.generated.resources.smart_reorder_analyzing
 import com.metrolist.shared.generated.resources.smart_reorder_done
+import com.metrolist.shared.generated.resources.smart_reorder_needs_wifi
 import com.metrolist.shared.generated.resources.smart_reorder_not_analyzed
 import com.metrolist.shared.generated.resources.smart_reorder_unchanged
 import com.metrolist.shared.generated.resources.undo
 import com.metrolist.shared.model.SongItem
 import com.metrolist.shared.playback.QUEUE_SOURCE_ADDED_MANUALLY
+import com.metrolist.shared.playback.automix.automixCanDownload
 import com.metrolist.shared.playback.isKnown
 import com.metrolist.shared.playback.smartReorder
 import kotlinx.coroutines.Dispatchers
@@ -25,9 +27,13 @@ import org.koin.mp.KoinPlatform
 // SQLite caps bound parameters per query.
 private const val QUERY_CHUNK = 900
 
+// An analysis reads the whole song, about 4 MB each.
+private const val MAX_REQUESTED_SONGS = 50
+
 /**
  * Puts the songs of [queue] after [currentKey] in the order that blends best, and offers to undo it. Songs the user picked to
  * play next stay where they are. [reorder] takes every entry key in its new order; [currentKeys] is the queue as it is by then.
+ * [analyze] gets the songs that have no tempo and key yet.
  */
 suspend fun smartReorderQueue(
     queue: List<Pair<Long, SongItem>>,
@@ -35,6 +41,7 @@ suspend fun smartReorderQueue(
     currentKeys: () -> List<Long>,
     snackbarHostState: SnackbarHostState,
     reorder: (List<Long>) -> Boolean,
+    analyze: (List<SongItem>) -> Unit,
 ) {
     val current = queue.indexOfFirst { it.first == currentKey }
     if (current < 0) return
@@ -46,10 +53,17 @@ suspend fun smartReorderQueue(
     val order = withContext(Dispatchers.Default) { smartReorder(tail.map { tempos[it.second.id] }) }
     val keys = queue.map { it.first }
     val newKeys = fixed.map { it.first } + order.map { tail[it].first }
+    val unknownSongs = tail.map { it.second }.filterNot { tempos[it.id].isKnown }
+    analyze(unknownSongs.take(MAX_REQUESTED_SONGS))
     val unknown = tail.drop(1).count { !tempos[it.second.id].isKnown }
     if (newKeys == keys) {
         val nothingKnown = unknown > 0 && unknown == tail.size - 1
-        val message = if (nothingKnown) Res.string.smart_reorder_analyzing else Res.string.smart_reorder_unchanged
+        val message =
+            when {
+                !nothingKnown -> Res.string.smart_reorder_unchanged
+                automixCanDownload() -> Res.string.smart_reorder_analyzing
+                else -> Res.string.smart_reorder_needs_wifi
+            }
         snackbarHostState.showSnackbar(getString(message), duration = SnackbarDuration.Short)
         return
     }

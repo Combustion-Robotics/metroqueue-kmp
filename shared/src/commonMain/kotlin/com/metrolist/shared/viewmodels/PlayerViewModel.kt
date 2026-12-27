@@ -1387,6 +1387,8 @@ class PlayerViewModel(
 
     fun reorderQueueEntries(entryKeys: List<Long>): Boolean = playerConnection.reorderQueueEntries(entryKeys)
 
+    fun requestMixingAnalysis(songs: List<SongItem>) = playerConnection.requestMixingAnalysis(songs)
+
     fun playNextQueueEntry(entryKey: Long) {
         playerConnection.playNextQueueEntry(entryKey)
     }

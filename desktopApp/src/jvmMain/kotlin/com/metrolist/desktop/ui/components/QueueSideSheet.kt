@@ -25,6 +25,7 @@ import androidx.compose.ui.unit.DpOffset
 import androidx.compose.ui.unit.dp
 import com.metrolist.desktop.state.app.AppState
 import com.metrolist.desktop.state.playback.ListenTogetherState
+import com.metrolist.desktop.state.playback.MixingAnalysis
 import com.metrolist.desktop.state.playback.PlayerState
 import com.metrolist.desktop.state.playback.SuggestedSongKeys
 import com.metrolist.desktop.storage.DownloadManager
@@ -38,6 +39,7 @@ import com.metrolist.shared.model.RepeatMode
 import com.metrolist.shared.model.SongItem
 import com.metrolist.shared.model.isPodcast
 import com.metrolist.shared.model.previewAspectRatio
+import com.metrolist.shared.playback.ANY_QUEUE_MIX
 import com.metrolist.shared.playback.QueueRemoval
 import com.metrolist.shared.settings.Settings
 import com.metrolist.shared.settings.displayNames
@@ -319,6 +321,7 @@ internal fun DesktopQueueContent(
                                                 .associate { it.value.key to it.index }
                                         PlayerState.reorderQueue(keys.mapNotNull(indices::get))
                                     },
+                                    analyze = { MixingAnalysis.request(ANY_QUEUE_MIX, it) },
                                 )
                             }
                         }

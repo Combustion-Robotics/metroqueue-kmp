@@ -3336,8 +3336,10 @@
     </plurals>
     <!-- Translators: Message when Smart Reorder found nothing to change. -->
     <string name="smart_reorder_unchanged">These songs are already in the best order</string>
-    <!-- Translators: Message when Smart Reorder cannot work because the tempo and key of the songs are unknown. Mix analyzes songs shortly before they play. -->
-    <string name="smart_reorder_analyzing">These songs aren't analyzed yet, so the order didn't change. Try again after they have played with Mix on.</string>
+    <!-- Translators: Message when Smart Reorder cannot work yet because the tempo and key of the songs are unknown. The app finds them in the background. -->
+    <string name="smart_reorder_analyzing">These songs are being analyzed, so the order didn't change. Try again in a few minutes.</string>
+    <!-- Translators: Like the message above, when the songs can only be analyzed over Wi-Fi. "Mix" is the name of the feature that blends songs. -->
+    <string name="smart_reorder_needs_wifi">These songs aren't analyzed yet, so the order didn't change. That needs Wi-Fi, or mobile data turned on in the Mix settings.</string>
     <!-- Translators: Name of the feature that blends a playlist's songs with DJ-style transitions; label of its switch in the playlist's header and menu. A music mix, not a mixture. -->
     <string name="mixing_enable">Mix</string>
     <!-- Translators: Spoken description of a song's tempo next to its number in a playlist with Mix on, e.g. "128 BPM" (beats per minute). -->
