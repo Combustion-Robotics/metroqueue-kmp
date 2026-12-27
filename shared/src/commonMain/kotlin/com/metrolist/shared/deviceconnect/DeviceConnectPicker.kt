@@ -22,6 +22,7 @@ import com.metrolist.shared.generated.resources.device_connect_available
 import com.metrolist.shared.generated.resources.device_connect_discovered
 import com.metrolist.shared.generated.resources.device_connect_pair_code_accessibility
 import com.metrolist.shared.generated.resources.device_connect_pair_code_message
+import com.metrolist.shared.generated.resources.device_connect_pair_library_message
 import com.metrolist.shared.generated.resources.device_connect_pair_same_account_message
 import com.metrolist.shared.generated.resources.device_connect_pair_title
 import com.metrolist.shared.generated.resources.device_connect_paired
@@ -139,6 +140,7 @@ fun DeviceConnectPairingDialog(
                         style = MaterialTheme.typography.displaySmall,
                     )
                 }
+                if (request.sharesLibrary) Text(stringResource(Res.string.device_connect_pair_library_message, deviceName))
             }
         },
         confirmButton = {

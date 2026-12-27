@@ -185,6 +185,13 @@ sealed class Screen : NavKey {
     data class AutoPlaylist(
         val type: String,
     ) : Screen()
+
+    /** The library a paired device shares with a signed-out TV, or one of its playlists. */
+    @Serializable
+    data class PhoneLibrary(
+        val deviceId: String,
+        val playlistId: String? = null,
+    ) : Screen()
 }
 
 val Screen.navigationId: String?

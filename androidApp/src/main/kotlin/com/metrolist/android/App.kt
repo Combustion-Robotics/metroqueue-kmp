@@ -35,6 +35,8 @@ import coil3.SingletonImageLoader
 import com.metrolist.android.backup.BackupRestoreManager
 import com.metrolist.android.carlights.CarLights
 import com.metrolist.android.deviceconnect.AndroidDeviceConnect
+import com.metrolist.android.deviceconnect.PairingNotification
+import com.metrolist.android.deviceconnect.PhoneLibraries
 import com.metrolist.android.di.appModule
 import com.metrolist.android.locale.AppLocale
 import com.metrolist.android.onboarding.LegacyInstallMigration
@@ -71,6 +73,7 @@ import com.metrolist.shared.api.lastfm.LastFmGalleryBrowser
 import com.metrolist.shared.auth.AuthManager
 import com.metrolist.shared.db.MusicDatabase
 import com.metrolist.shared.db.checkAndroidDatabaseVersion
+import com.metrolist.shared.deviceconnect.PhoneLibrarySource
 import com.metrolist.shared.discord.DiscordRpcManager
 import com.metrolist.shared.discord.DiscordTokenStore
 import com.metrolist.shared.discord.observeDiscordInitialization
@@ -522,6 +525,12 @@ class App :
     }
 
     private fun startDatabaseDependentServices() {
+        AndroidDeviceConnect.manager.librarySource = PhoneLibrarySource { get<MusicDatabase>() }::load
+        if (isAndroidTv()) {
+            AndroidDeviceConnect.manager.isTv = true
+            get<PhoneLibraries>().start()
+        }
+        get<CoroutineScope>().launch(Dispatchers.Main.immediate) { PairingNotification.run(this@App) }
         get<CoroutineScope>().launch(Dispatchers.IO) {
             SongLikeState.recoverDatabaseLikes(get<MusicDatabase>())
         }
