@@ -1379,7 +1379,7 @@ class DeviceConnectManager
                     advertisedPlaybackVersion == DEVICE_CONNECT_PLAYBACK_VERSION && playbackVersion == DEVICE_CONNECT_PLAYBACK_VERSION
 
             fun supportsData(): Boolean =
-                dataSync != null && settings.deviceConnectSyncData && peerDataVersion >= 1 &&
+                dataSync != null && settings.deviceConnectSyncData && !isSignedOutTvPair && peerDataVersion >= 1 &&
                     !closing && device.state == PeerState.CONNECTED
 
             /** Caller must hold [stateMutex]. */
@@ -2376,7 +2376,9 @@ class DeviceConnectManager
                         supportsPlaybackClock = true,
                         supportsPlaybackPitch = true,
                         sharesLibrary = sharesLibrary,
-                        dataVersion = if (dataSync != null && settings.deviceConnectSyncData) DEVICE_DATA_VERSION else 0,
+                        // A signed-out TV only shows this device's library. Syncing would merge the two.
+                        dataVersion =
+                            if (dataSync != null && settings.deviceConnectSyncData && !isSignedOutTvPair) DEVICE_DATA_VERSION else 0,
                     ),
                 )
             }

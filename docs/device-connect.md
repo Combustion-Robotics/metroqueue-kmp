@@ -114,7 +114,7 @@ In such a session the signed-in device sets `sharesLibrary` in `DEVICE_INFO`, an
 
 `PhoneLibrary` copies only the fields the TV needs, on both sides. Account tokens, local files, uploaded songs, hidden items and covers stored on the device never leave it. Saved YouTube playlists are left out until the library has loaded for the current account, because the database does not record whose they are.
 
-Android TV keeps the copy in `noBackupFilesDir/phone_libraries`, so it also works while the other device is away. `PhoneLibraries` refreshes it on connection and every 15 minutes, loads playlists in advance and deletes the copy after the device is forgotten on the TV. It appears at the top of the TV's library while the TV is signed out. The TV plays the songs itself without an account, so songs that YouTube only plays for signed-in users fail there.
+Android TV keeps the copy in `noBackupFilesDir/phone_libraries`, so it also works while the other device is away. `PhoneLibraries` refreshes it on connection and every 15 minutes, loads playlists in advance and deletes the copy after the device is forgotten on the TV. It appears at the top of the TV's library while the TV is signed out. Playlists and transitions do not sync in such a session, in either direction, because the TV would otherwise mix the library with its own. The TV plays the songs itself without an account, so songs that YouTube only plays for signed-in users fail there.
 
 ## Pairing notification
 
