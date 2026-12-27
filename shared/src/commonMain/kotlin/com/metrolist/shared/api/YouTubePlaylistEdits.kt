@@ -565,7 +565,7 @@ internal class YouTubePlaylistEdits(
                 val before = playlistMembership.snapshot(current, id)
                 val response = requestTube.addToPlaylist(YouTubeClient.WEB_REMIX, id, videoIds)
                 if (response.status.value == 404) throw PlaylistNotFoundException(id)
-                check(response.status.isSuccess()) { "Add song failed with HTTP ${response.status.value}" }
+                if (!response.status.isSuccess()) throw InnerTubeHttpException("add playlist songs", response.status)
                 val acknowledgement = response.bodyLimited<JsonObject>(SMALL_RESPONSE_LIMIT)
                 val status = acknowledgement["status"]?.jsonPrimitive?.contentOrNull
                 check(status == "STATUS_SUCCEEDED") { "Add song failed with status ${status ?: "missing"}" }

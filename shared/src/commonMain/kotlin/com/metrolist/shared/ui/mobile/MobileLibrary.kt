@@ -428,6 +428,16 @@ internal fun MobileSongCollectionScreen(
     val storedPlaylist by remember(database, localPlaylistId) {
         localPlaylistId?.let { database.dao().playlist(it) } ?: flowOf(null)
     }.collectAsState(null)
+    // This screen only edits local playlists. After an upload, Library opens the playlist on its synced page.
+    var shownAsLocal by remember(localPlaylistId) { mutableStateOf(false) }
+    LaunchedEffect(storedPlaylist) {
+        val stored = storedPlaylist?.playlist ?: return@LaunchedEffect
+        if (stored.isLocal || stored.browseId == null) {
+            shownAsLocal = true
+        } else if (shownAsLocal) {
+            onBack()
+        }
+    }
     val isStoredCollection = localPlaylistId == null && type in setOf("downloaded", "cached")
     val isCachedCollection = localPlaylistId == null && type == "cached"
     val isLikedCollection = localPlaylistId == null && type == "liked"

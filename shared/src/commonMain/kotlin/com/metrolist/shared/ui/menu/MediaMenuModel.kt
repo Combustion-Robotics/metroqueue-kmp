@@ -68,12 +68,14 @@ import com.metrolist.shared.generated.resources.unblock
 import com.metrolist.shared.generated.resources.unlike
 import com.metrolist.shared.generated.resources.unpin_from_speed_dial
 import com.metrolist.shared.generated.resources.unsubscribe
+import com.metrolist.shared.generated.resources.upload_playlist
 import com.metrolist.shared.generated.resources.view_artist
 import com.metrolist.shared.generated.resources.view_artists
 import com.metrolist.shared.generated.resources.you
 import com.metrolist.shared.model.AlbumItem
 import com.metrolist.shared.model.ArtistItem
 import com.metrolist.shared.model.ArtistTiny
+import com.metrolist.shared.model.BuiltinPlaylist
 import com.metrolist.shared.model.PlaylistItem
 import com.metrolist.shared.model.PodcastItem
 import com.metrolist.shared.model.SongItem
@@ -81,6 +83,7 @@ import com.metrolist.shared.model.canEdit
 import com.metrolist.shared.model.previewAspectRatio
 import com.metrolist.shared.model.previewThumbnailUrl
 import com.metrolist.shared.playlist.PlaylistCollaboration
+import com.metrolist.shared.playlist.PlaylistUploads
 import com.metrolist.shared.settings.ArtistNameAliases
 import com.metrolist.shared.settings.HiddenHomeItems
 import com.metrolist.shared.settings.displayName
@@ -592,6 +595,10 @@ fun playlistMediaMenuModel(
 ): MediaMenuModel {
     val exportPlaylistLabel = stringResource(Res.string.export_playlist)
     val syncPlaylistAction = rememberPlaylistSyncAction(playlist, onDismiss)
+    val uploadPlaylistLabel = stringResource(Res.string.upload_playlist)
+    val canUpload =
+        playlist.isLocal && playlist.canEdit && BuiltinPlaylist.fromId(playlist.id) == null &&
+            GlobalYouTubeRepository.instance.canManagePlaylists()
     val collaborateLabel = stringResource(Res.string.collaborate)
     val canCollaborate = !playlist.isLocal && playlist.canEdit && GlobalYouTubeRepository.instance.canManagePlaylists()
     val selectSongsLabel = stringResource(Res.string.select_songs)
@@ -629,6 +636,11 @@ fun playlistMediaMenuModel(
                         action(MetrolistIcons.Outlined.Share, exportPlaylistLabel, onDismiss, it)
                     },
                     syncPlaylistAction,
+                    if (canUpload) {
+                        action(MetrolistIcons.Outlined.CloudUpload, uploadPlaylistLabel, onDismiss, { PlaylistUploads.offer(playlist) })
+                    } else {
+                        null
+                    },
                 ),
                 listOfNotNull(
                     onSelect?.let {
