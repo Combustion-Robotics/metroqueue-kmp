@@ -124,6 +124,8 @@ In **Backup & import**, choose **Import from another app** to merge a raw SQLite
 
 **Merge a Metrolist backup** uses the same importer. Version 14 keeps likes in `settings.json`, so the importer reads them from the backup ZIP, and a raw `song.db` has no current likes. It ignores all other settings. A ZIP whose manifest names a newer database version is rejected. A play counts once when both devices recorded it at the same millisecond, which covers devices restored from one backup. YouTube history rows keep their account and match by token or day, as in a history sync. Playlists keep their ID, so two devices can merge each other's backups repeatedly without copies.
 
+MetroQueue 1.6 for Android backs up a version 38 library with its Custom transitions beside it in `mix_transitions.json`. **Restore** and both imports read them (`MetroQueueTransitions.kt`) and store them under `ANY_QUEUE_MIX`, because 1.6 applied them wherever the two songs met; they play while "Mix in every queue" is on. A restore turns that on when 1.6 had Smart mix chosen, and an import leaves settings alone. A length in seconds becomes the nearest bar count at 120 BPM. Curves for the mid and high EQ bands are dropped, since a Custom curve only moves the low band. A transition that ends with its song needs that song in the backup, for its length. An import keeps a transition that was edited here later.
+
 The table lists Room schema versions that match the import queries. Backup packaging can vary by app release.
 
 | Reader | Database schemas |

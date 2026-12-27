@@ -45,6 +45,7 @@ suspend fun prepareRestoredDatabase(
     backup: BackupDatabaseInfo,
     manifest: BackupManifest?,
     currentIdentityHash: String?,
+    metroQueueTransitions: String?,
     convertLegacy: suspend (Int) -> Unit,
     databaseBuilder: (String) -> RoomDatabase.Builder<MusicDatabase>,
 ) {
@@ -57,6 +58,7 @@ suspend fun prepareRestoredDatabase(
     driver.open(path).use { connection ->
         // Legacy history files on this device belong to the replaced library.
         connection.execSQL("INSERT OR REPLACE INTO history_import_policy (id, enabled) VALUES (1, 0)")
+        metroQueueTransitions?.let(connection::insertMetroQueueTransitions)
         invalidateRestoredDataRepairs(connection)
     }
 }

@@ -19,8 +19,8 @@ import kotlinx.serialization.json.Json
 
 private val metrolistJson = Json { ignoreUnknownKeys = true }
 
-/** Files next to the database in a Metrolist backup that a merge reads. */
-internal val METROLIST_MERGE_ENTRIES = setOf(BACKUP_MANIFEST_ENTRY, BACKUP_SETTINGS_ENTRY)
+/** Files next to the database in a Metrolist or MetroQueue backup that a merge reads. */
+internal val METROLIST_MERGE_ENTRIES = setOf(BACKUP_MANIFEST_ENTRY, BACKUP_SETTINGS_ENTRY, METROQUEUE_TRANSITIONS_ENTRY)
 
 /** Returns false when Metrolist did not write the manifest, and throws when this version cannot read the backup. */
 internal fun isReadableMetrolistBackup(manifest: String?): Boolean {
@@ -61,6 +61,13 @@ internal fun ForeignLibrary.withMetrolistLikes(settings: String?): ForeignLibrar
             if (databaseLikesPending) it else it.copy(liked = false, likedAt = null)
         }
     return copy(songs = liked + others)
+}
+
+/** Adds the Custom transitions from a MetroQueue 1.6 backup, which keeps them next to the database. */
+internal fun ForeignLibrary.withMetroQueueTransitions(transitions: String?): ForeignLibrary {
+    if (family != ForeignLibraryFamily.INNERTUNE || transitions == null) return this
+    val durations = songs.associate { it.id to it.durationSeconds }
+    return copy(transitions = readMetroQueueTransitions(transitions, durations::get))
 }
 
 private fun PortableSetting.toPair() = key to value
