@@ -132,6 +132,7 @@ import com.metrolist.shared.ui.navigation.acceptsInput
 import com.metrolist.shared.ui.navigation.blockInput
 import com.metrolist.shared.ui.navigation.rememberNavigationMotion
 import com.metrolist.shared.ui.theme.ComponentShapes
+import com.metrolist.shared.ui.vibe.vibeMenuAction
 import com.metrolist.shared.utils.formatPlaybackSpeed
 import com.metrolist.shared.viewmodels.PlayerViewModel
 import kotlinx.coroutines.launch
@@ -589,6 +590,7 @@ fun PlayerMenu(
                                 PlayerMenuActionGroup(
                                     actions =
                                         listOfNotNull(
+                                            vibeMenuAction(onDismiss),
                                             equalizerMenuAction(onOpen = {
                                                 if (isTv) {
                                                     showEqualizer = true

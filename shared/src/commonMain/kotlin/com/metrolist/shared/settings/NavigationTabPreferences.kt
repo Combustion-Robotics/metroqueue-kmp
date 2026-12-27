@@ -74,16 +74,20 @@ fun Settings.updateDefaultOpenTab(tab: String) {
 
 fun Settings.desktopSidebarNavItems(): List<NavItem> =
     try {
-        sidebarNavItems.split(",").map { item ->
-            val parts = item.split(":")
-            NavItem(parts[0], parts[1].toBoolean())
-        }
+        val items =
+            sidebarNavItems.split(",").map { item ->
+                val parts = item.split(":")
+                NavItem(parts[0], parts[1].toBoolean())
+            }
+        // Sidebars saved before Vibe mode existed do not list it.
+        if (items.any { it.id == NavigationId.VIBES }) items else items + NavItem(NavigationId.VIBES)
     } catch (_: Exception) {
         listOf(
             NavItem(NavigationId.HOME),
             NavItem(NavigationId.LIBRARY),
             NavItem(NavigationId.HISTORY),
             NavItem(NavigationId.STATISTICS),
+            NavItem(NavigationId.VIBES),
             NavItem(NavigationId.LISTEN_TOGETHER),
         )
     }
