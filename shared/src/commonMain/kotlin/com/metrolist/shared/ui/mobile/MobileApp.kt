@@ -2079,6 +2079,7 @@ fun MobileApp(
                     playbackController = playbackController,
                     playerSession = playerSession,
                     listenTogetherManager = listenTogetherManager,
+                    snackbarHostState = snackbarHostState,
                     downloadedSongIds = downloadedSongIds,
                     onDownloadSong = { song -> downloadSongs(listOf(song)) },
                     onRemoveDownloads = removeDownloads,
