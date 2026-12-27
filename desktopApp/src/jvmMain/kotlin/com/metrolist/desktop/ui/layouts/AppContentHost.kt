@@ -73,6 +73,7 @@ import com.metrolist.shared.generated.resources.listen_together_guest_choice_tit
 import com.metrolist.shared.generated.resources.listen_together_guest_queue
 import com.metrolist.shared.generated.resources.listen_together_guest_solo
 import com.metrolist.shared.playback.ffmpeg.LinuxAudioOutput
+import com.metrolist.shared.remoteapi.BrowserRemotePairingHost
 import com.metrolist.shared.ui.components.AlertDialog
 import com.metrolist.shared.ui.components.CollectionHeaderNavigation
 import com.metrolist.shared.ui.components.LoadingScreen
@@ -138,6 +139,7 @@ fun AppContentHost(
     ListenTogetherGlobalEvents(ListenTogetherState.listenTogetherManager) { AppState.snackbarHostState.showSnackbar(it) }
     val deviceConnectState by DesktopDeviceConnect.manager.state.collectAsState()
     SendspinPairingHost()
+    BrowserRemotePairingHost()
     DeviceConnectPairingHost(
         state = deviceConnectState,
         onApprovePairing = DesktopDeviceConnect.manager::approvePairing,

@@ -6324,4 +6324,34 @@
     <string name="remote_api_revoke">Revoke</string>
     <!-- Translators: %1$s is the name of a client. -->
     <string name="remote_api_revoke_message">%1$s is disconnected and can no longer connect. This cannot be undone.</string>
+    <!-- Browser remote: a web page, served by the app, that controls playback from a browser on another device -->
+    <string name="browser_remote">Browser remote</string>
+    <string name="browser_remote_summary">Control playback and the queue from a web browser on the same network. A new browser needs a code that this app shows.</string>
+    <!-- Translators: "Allow other devices" is the title of another switch on the same page (remote_api_allow_network). -->
+    <string name="browser_remote_this_device_summary">Control playback and the queue from a web browser. Turn on "Allow other devices" to use it from another device.</string>
+    <string name="browser_remote_address">Browser remote address</string>
+    <string name="browser_remote_pair_message">Enter this code in the browser. If you did not open the browser remote, choose Cancel.</string>
+    <string name="browser_remote_pair">Pair this browser</string>
+    <string name="browser_remote_enter_code">Enter the code shown in the app.</string>
+    <string name="browser_remote_new_code">New code</string>
+    <string name="browser_remote_wrong_code">That code is not right.</string>
+    <string name="browser_remote_code_expired">The code is no longer valid. Request a new one.</string>
+    <string name="browser_remote_too_many_tries">Too many tries. Wait a few minutes, then request a new code.</string>
+    <string name="browser_remote_too_many_clients">The app has too many clients. Revoke one in the remote API settings.</string>
+    <string name="browser_remote_unreachable">Cannot reach the app. Check that it is open and on the same network.</string>
+    <string name="browser_remote_failed">That did not work. Try again.</string>
+    <string name="browser_remote_nothing_playing">Nothing is playing</string>
+    <string name="browser_remote_nothing_playing_hint">Search for a song or start one in the app</string>
+    <string name="browser_remote_seek">Playback position</string>
+    <string name="browser_remote_queue_empty">The queue is empty</string>
+    <string name="browser_remote_clear_queue">Clear queue</string>
+    <string name="browser_remote_clear_queue_message">This removes every song except the current one.</string>
+    <!-- Translators: heading above the songs that the user added to the queue by hand. -->
+    <string name="browser_remote_next_in_queue">Next in queue</string>
+    <!-- Translators: heading above the coming songs of the playlist or album %1$s. -->
+    <string name="browser_remote_next_from">Next from %1$s</string>
+    <string name="browser_remote_search_hint">Find a song to play or add to the queue</string>
+    <string name="browser_remote_searching">Searching…</string>
+    <string name="browser_remote_search_failed">The search failed. Try again.</string>
+    <string name="browser_remote_added">Added to queue</string>
 </resources>

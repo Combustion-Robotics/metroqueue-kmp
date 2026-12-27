@@ -9,6 +9,7 @@ import com.metrolist.shared.api.YouTubeRepository
 import com.metrolist.shared.db.MusicDatabase
 import com.metrolist.shared.model.RepeatMode
 import com.metrolist.shared.model.SongItem
+import com.metrolist.shared.playback.QUEUE_SOURCE_ADDED_MANUALLY
 import com.metrolist.shared.settings.BlockedContent
 import com.metrolist.shared.settings.Settings
 import com.metrolist.shared.ui.playback.PlaybackController
@@ -103,7 +104,11 @@ internal class PlaybackOperations(
             ApiOperation(
                 name = "get_queue",
                 description = "Get the queue. queue_index is the place of the current song. Other queue tools accept the entry IDs.",
-                inputSchema = objectSchema { pageProperties(DEFAULT_QUEUE_PAGE, MAX_QUEUE_PAGE) },
+                inputSchema =
+                    objectSchema {
+                        pageProperties(DEFAULT_QUEUE_PAGE, MAX_QUEUE_PAGE)
+                        booleanProperty("with_artwork", "Include cover addresses. Defaults to false.")
+                    },
                 effect = ApiEffect.READS,
                 handler = ::getQueue,
             ),
@@ -324,6 +329,7 @@ internal class PlaybackOperations(
 
     private suspend fun getQueue(arguments: JsonObject): JsonElement {
         val page = arguments.page(DEFAULT_QUEUE_PAGE, MAX_QUEUE_PAGE)
+        val withArtwork = arguments.boolean("with_artwork") == true
         val queue = withContext(Dispatchers.Main) { playback.currentQueueState() }
         return buildJsonObject {
             put("queue_index", queue.currentIndex)
@@ -331,6 +337,8 @@ internal class PlaybackOperations(
                 buildJsonObject {
                     put("entry_id", entry.key)
                     putSong(entry.song)
+                    if (entry.song.queueSourceTitle == QUEUE_SOURCE_ADDED_MANUALLY) put("added_by_hand", true)
+                    if (withArtwork) putArtwork(entry.song, LIST_ARTWORK_SIZE)
                 }
             }
         }
