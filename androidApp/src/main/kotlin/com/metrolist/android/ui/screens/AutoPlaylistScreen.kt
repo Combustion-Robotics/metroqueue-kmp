@@ -64,6 +64,7 @@ import com.metrolist.android.LocalPlaylistAdder
 import com.metrolist.android.playback.AudioCacheManager
 import com.metrolist.android.playback.LocalPlayerConnection
 import com.metrolist.android.playback.SongDownloadManager
+import com.metrolist.android.playback.playSmartReordered
 import com.metrolist.android.ui.component.SwipeGestureHandler
 import com.metrolist.android.ui.component.TransitionEditorSheet
 import com.metrolist.android.ui.components.CollectionCoverEditor
@@ -164,6 +165,7 @@ import com.metrolist.shared.ui.components.topPlaylistOrderControlsText
 import com.metrolist.shared.ui.icons.MetrolistIcons
 import com.metrolist.shared.ui.localizedErrorMessage
 import com.metrolist.shared.ui.menu.mixingMenuActions
+import com.metrolist.shared.ui.menu.smartReorderMenuActions
 import com.metrolist.shared.ui.mixing.TransitionEditorTarget
 import com.metrolist.shared.ui.navigation.navigationPopupSource
 import com.metrolist.shared.ui.screens.PlaylistContent
@@ -1300,7 +1302,18 @@ fun AutoPlaylistScreen(
                 HiddenLibraryItems.hide(HiddenLibraryItem(HiddenLibraryItemType.AUTO, currentType, title))
             },
             onExport = { showExportDialog = true },
-            additionalActions = mixingPlaylistId?.let { mixingMenuActions(it) }.orEmpty(),
+            additionalActions =
+                mixingPlaylistId
+                    ?.let { id ->
+                        mixingMenuActions(id) +
+                            smartReorderMenuActions(id) {
+                                scope.launch {
+                                    playerConnection
+                                        ?.playSmartReordered(id, songs.fromCurrentPlaylist(), title)
+                                        ?.let { Toast.makeText(context, it, Toast.LENGTH_LONG).show() }
+                                }
+                            }
+                    }.orEmpty(),
             loadSongs = { if (currentType == "cached") orderedCachedSongs() else songs },
         )
     }

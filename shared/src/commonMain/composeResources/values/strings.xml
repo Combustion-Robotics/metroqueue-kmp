@@ -3325,7 +3325,7 @@
     <string name="automix_mobile_data">Use mobile data for Mix</string>
     <!-- Translators: Dialog message shown when allowing Mix to use mobile data. -->
     <string name="automix_mobile_data_confirm">Songs that are not cached will be downloaded a second time over mobile data.</string>
-    <!-- Translators: Button in the queue that puts the coming songs in the order that blends best, by tempo and musical key. -->
+    <!-- Translators: Button in the queue that puts the coming songs in the order that blends best, by tempo and musical key. In a playlist's menu it plays the playlist in that order. -->
     <string name="smart_reorder">Smart Reorder</string>
     <!-- Translators: Message after Smart Reorder changed the order of the queue. -->
     <string name="smart_reorder_done">Playing in the order that mixes best</string>

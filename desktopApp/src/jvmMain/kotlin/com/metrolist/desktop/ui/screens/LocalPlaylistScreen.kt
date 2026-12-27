@@ -45,6 +45,7 @@ import com.metrolist.desktop.state.content.HomeState
 import com.metrolist.desktop.state.content.LibraryState
 import com.metrolist.desktop.state.playback.MixingAnalysis
 import com.metrolist.desktop.state.playback.PlayerState
+import com.metrolist.desktop.state.playback.playSmartReordered
 import com.metrolist.desktop.storage.CachedSongEntry
 import com.metrolist.desktop.storage.DownloadManager
 import com.metrolist.desktop.storage.DownloadedFile
@@ -121,6 +122,7 @@ import com.metrolist.shared.ui.localizedErrorMessage
 import com.metrolist.shared.ui.menu.cursorContextMenu
 import com.metrolist.shared.ui.menu.mixingMenuActions
 import com.metrolist.shared.ui.menu.rememberCursorContextMenuState
+import com.metrolist.shared.ui.menu.smartReorderMenuActions
 import com.metrolist.shared.ui.mixing.TransitionEditorTarget
 import com.metrolist.shared.ui.navigation.LocalNavigator
 import com.metrolist.shared.ui.screens.StoredPlaylistContent
@@ -625,7 +627,11 @@ private fun LocalPlaylistLayout(
                 }.takeIf { mixingPlaylistId != null && availableSongs.isNotEmpty() },
             onHideFromLibrary = { HiddenLibraryItems.hide(HiddenLibraryItem(HiddenLibraryItemType.AUTO, type, title)) },
             additionalActions =
-                mixingPlaylistId?.let { mixingMenuActions(it) }.orEmpty() +
+                mixingPlaylistId
+                    ?.let { id ->
+                        mixingMenuActions(id) +
+                            smartReorderMenuActions(id) { playSmartReordered(id, availableSongs.fromPlaylist(queuePlaylist)) }
+                    }.orEmpty() +
                     listOf(
                         PlayerMenuAction(
                             icon = MetrolistIcons.Default.Edit,

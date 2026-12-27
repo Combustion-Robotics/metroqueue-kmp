@@ -125,7 +125,10 @@ interface PlayerSession {
     fun reorderQueueEntries(entryKeys: List<Long>): Boolean
 
     /** Finds the tempo and key of [songs] in the background, for Smart Reorder. */
-    fun requestMixingAnalysis(songs: List<SongItem>) = Unit
+    fun requestMixingAnalysis(
+        songs: List<SongItem>,
+        playlistId: String = ANY_QUEUE_MIX,
+    ) = Unit
 
     fun onSongDisliked(songId: String)
 

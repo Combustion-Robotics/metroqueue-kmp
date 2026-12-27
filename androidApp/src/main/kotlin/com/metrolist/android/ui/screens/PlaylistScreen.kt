@@ -74,6 +74,7 @@ import com.metrolist.android.LocalMiniPlayerBottomInset
 import com.metrolist.android.LocalPlaylistAdder
 import com.metrolist.android.playback.LocalPlayerConnection
 import com.metrolist.android.playback.SongDownloadManager
+import com.metrolist.android.playback.playSmartReordered
 import com.metrolist.android.ui.component.AdaptiveModalBottomSheet
 import com.metrolist.android.ui.component.SwipeGestureHandler
 import com.metrolist.android.ui.component.TransitionEditorSheet
@@ -164,6 +165,7 @@ import com.metrolist.shared.ui.components.isLikedAsState
 import com.metrolist.shared.ui.components.withoutAiLabeled
 import com.metrolist.shared.ui.icons.MetrolistIcons
 import com.metrolist.shared.ui.menu.mixingMenuActions
+import com.metrolist.shared.ui.menu.smartReorderMenuActions
 import com.metrolist.shared.ui.mixing.TransitionEditorTarget
 import com.metrolist.shared.ui.navigation.navigationPopupSource
 import com.metrolist.shared.ui.screens.PlaylistContent
@@ -1171,6 +1173,13 @@ fun PlaylistScreen(
                         },
                     additionalActions =
                         mixingMenuActions(playlist.id) +
+                            smartReorderMenuActions(playlist.id) {
+                                viewModel.withAllSongs(allowPartialWhenOffline = true) { all ->
+                                    playerConnection
+                                        ?.playSmartReordered(playlist.id, all.fromPlaylist(queuePlaylist), playlist.title)
+                                        ?.let { Toast.makeText(context, it, Toast.LENGTH_LONG).show() }
+                                }
+                            } +
                             if (!canEditSingle) {
                                 listOf(
                                     PlayerMenuAction(
