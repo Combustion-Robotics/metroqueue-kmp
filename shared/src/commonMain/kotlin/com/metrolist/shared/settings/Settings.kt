@@ -161,6 +161,7 @@ import com.metrolist.shared.constants.ListenTogetherServerMetadataKey
 import com.metrolist.shared.constants.LoudnessLevelKey
 import com.metrolist.shared.constants.LyricsActiveByRealTimingKey
 import com.metrolist.shared.constants.LyricsAlwaysShowBackgroundLinesKey
+import com.metrolist.shared.constants.LyricsBeatEffectsKey
 import com.metrolist.shared.constants.LyricsNeutralColorKey
 import com.metrolist.shared.constants.LyricsOpenRouterOAuthKey
 import com.metrolist.shared.constants.LyricsOpenRouterOAuthSessionKey
@@ -617,6 +618,7 @@ class Settings(
     var activeLyricsAboveArtwork by preference(ActiveLyricsAboveArtworkKey, false)
     var lyricsActiveByRealTiming by preference(LyricsActiveByRealTimingKey, false)
     var lyricsProgressiveBlur by preference(LyricsProgressiveBlurKey, false)
+    var lyricsBeatEffects by preference(LyricsBeatEffectsKey, true)
 
     var lyricsTextPosition by preference("CENTER")
     var activeLyricsTextPosition by preference(ActiveLyricsTextPositionKey, "CENTER")

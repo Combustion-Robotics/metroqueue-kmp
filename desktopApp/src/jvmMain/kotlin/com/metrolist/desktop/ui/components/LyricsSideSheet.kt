@@ -157,6 +157,7 @@ internal fun DesktopLyricsContent(
         tonalElevation = 1.dp,
     ) {
         val drawerContent = @Composable {
+            DesktopLyricsBeatBackground(visible = isVisible, seedColor = activeSeedColor)
             if (isImmersiveBg) {
                 val style = Settings.shared.playerBackgroundStyle
                 val hasArtwork = style == PlayerBackgroundStyle.BLURRED_ARTWORK || style == PlayerBackgroundStyle.LIQUID

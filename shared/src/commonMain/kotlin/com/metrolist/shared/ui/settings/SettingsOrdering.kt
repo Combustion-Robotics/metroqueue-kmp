@@ -142,6 +142,7 @@ internal fun List<SettingsGroupRegistration>.prioritized(page: SettingsPageId): 
                         "lyricsTextSize",
                         "lyricsColor",
                         "lyricsAnimation",
+                        "lyricsBeatEffects",
                         "lyricsAlwaysShowBackgroundLines",
                         "lyricsLineSpacing",
                         "subtitleTextSize",

@@ -1351,6 +1351,10 @@
     <string name="lyrics_progressive_blur">Progressive lyrics blur</string>
     <!-- Translators: Supporting text beneath the progressive lyrics blur accessibility option. -->
     <string name="lyrics_progressive_blur_description">Gradually blur lines toward the edges while keeping the active line clear</string>
+    <!-- Translators: Toggle for colors behind the lyrics that move and pulse with the music. -->
+    <string name="lyrics_beat_effects">Beat effects</string>
+    <!-- Translators: Supporting text beneath the beat effects option in lyrics settings. Mix is the feature that blends songs together. -->
+    <string name="lyrics_beat_effects_description">Move colors behind the lyrics and pulse on the beat in songs Mix has analyzed</string>
     <!-- Translators: Label for plus lighter blend mode toggle in lyrics settings. -->
     <string name="lyrics_plus_lighter">Plus lighter</string>
     <!-- Translators: Supporting text beneath the plus lighter option in lyrics settings. -->

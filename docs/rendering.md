@@ -44,6 +44,10 @@ Expanded-player artwork swipes show neighboring queue covers in portrait, tablet
 
 Transport buttons, seek bars, playback progress and their time labels stay left to right in RTL layouts in every player, mini-player and widget, because they follow playback time and not reading direction. Use `Arrangement.Absolute` for rows that hold them. `PlaybackProgressSlider` sets its own left-to-right direction.
 
+## Lyrics beat effects
+
+`LyricsBeatBackground` drifts artwork colors between the player background and `LyricsContrastScrim`, and swells them on each beat. Liquid backgrounds skip it. The interval indicator breathes with the same beats, or every 2.4 seconds without them. Beats come only from analyses that Mix has stored; showing lyrics never starts one. Retimed music-video lyrics ignore beats, because the video runs on another clock. The colors redraw at `LocalDecorativeAnimationInterval`, at most 30 times per second, into a layer a quarter of the size. Battery saver, reduced motion and a paused player hold them still. One setting, `lyricsBeatEffects`, turns off both.
+
 ## Android artwork blur
 
 `supportsNativeBlur()` reports RenderEffect support from API 31. Compose blur modifiers do not blur on API 30 or lower, including Android 10, API 29. Artwork backgrounds use the expanded player's `BlurredArtworkBackground` fallback there. API 31 and 32 retain native blur; API 33 and newer retain the existing artwork shader and progressive blur shaders.

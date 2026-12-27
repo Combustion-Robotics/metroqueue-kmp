@@ -43,6 +43,7 @@ private const val GAP_HIDE_FADE_DELAY_MS = 500L
 private const val GAP_ENDED_MS = 800
 private const val GAP_CLOSE_MS = 850L
 private const val PROGRESS_SEMANTICS_STEPS = 100
+private const val BREATH_SCALE = 0.07f
 
 internal val IntervalIndicatorHeight = 72.dp
 
@@ -60,6 +61,7 @@ internal fun IntervalIndicator(
     onLayoutShift: (Float) -> Unit = {},
     color: Color,
     modifier: Modifier = Modifier,
+    breath: (() -> Float)? = null,
 ) {
     val animAlpha = remember { Animatable(0f) }
     val animScale = remember { Animatable(if (visible) 1f else 0f) }
@@ -161,8 +163,9 @@ internal fun IntervalIndicator(
                         .size(36.dp)
                         .graphicsLayer {
                             this.alpha = animAlpha.value
-                            scaleX = animScale.value
-                            scaleY = animScale.value
+                            val scale = animScale.value * (1f + BREATH_SCALE * (breath?.invoke() ?: 0f))
+                            scaleX = scale
+                            scaleY = scale
                         }.drawWithContent {
                             exactProgress()
                             drawingRing[0] = true
