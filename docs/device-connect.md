@@ -92,7 +92,11 @@ Once both sides support it, each sends the last change time of every item it hol
 
 The newer copy of a playlist or transition replaces the older one as a whole. A deletion wins over changes made before it. Times come from each device's clock, so a device with a wrong clock can win or lose unfairly. Every edit of a local playlist must therefore update `lastUpdateTime`, and every deletion of a local playlist or a transition must be recorded in `DeviceDataDeletions`, which keeps the newest 500 of each kind. Deletions are left out of backups. An item that is stored although it was deleted later than it changed came from a restored backup, so it counts as changed now and returns on all devices.
 
-Playlists sync when they are editable and stored on the device, including device copies of YouTube playlists. YouTube playlists sync through the account, and automatic playlists stay local. Device files are not sent. A device keeps its own files in a playlist it receives, each behind the song it followed. Covers sync when they have a web address. Transitions sync for every playlist id, including YouTube playlists. Whether a playlist plays with Mix stays a setting of each device.
+Playlists sync when they are editable and stored on the device, including device copies of YouTube playlists. YouTube playlists sync through the account, and automatic playlists stay local. Device files are not sent. A device keeps its own files in a playlist it receives, each behind the song it followed. Covers sync when they have a web address.
+
+A local playlist that is uploaded to YouTube keeps its id and gets a `browseId`. Record its old local form with `DeviceDataDeletions.playlistDeleted(id, id)` once the upload is stored. The deletion then goes out with the YouTube id in `uploaded`, and the other devices turn their copy into that YouTube playlist, along with its transitions, pin, Mix and download settings. Device files move to a new local playlist there. A copy that was edited after the upload stays as it is.
+
+Transitions sync for every playlist id, including YouTube playlists. Whether a playlist plays with Mix stays a setting of each device.
 
 ## Transport and account identity
 

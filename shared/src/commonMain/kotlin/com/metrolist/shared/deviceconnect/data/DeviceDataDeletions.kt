@@ -31,7 +31,10 @@ object DeviceDataDeletions {
         }
     }
 
-    /** [mixingKey] is the playlist id its transitions were stored under; they are deleted with it. */
+    /**
+     * [mixingKey] is the playlist id its transitions were stored under; they are deleted with it. Also call this for a
+     * local playlist that became a YouTube playlist under the same [id]: the other devices then turn their copy into it.
+     */
     fun playlistDeleted(
         id: String,
         mixingKey: String,

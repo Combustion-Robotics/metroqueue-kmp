@@ -95,7 +95,7 @@ internal class DeviceDataSync(
                 peers[event.deviceId] = Peer()
                 observeChanges()
                 val snapshot = store().snapshot()
-                send(event.deviceId, DeviceDataMessage(versions = snapshot.versions, deleted = snapshot.deleted))
+                send(event.deviceId, snapshot.deletionMessage(snapshot.deleted, snapshot.versions))
             }
 
             is Event.Disconnected -> {
@@ -160,7 +160,7 @@ internal class DeviceDataSync(
         val missing = snapshot.versions.newerThan(versions)
         val deleted = snapshot.deleted.newerThan(peer.deleted)
         if (!deleted.isEmpty()) {
-            if (!send(deviceId, DeviceDataMessage(deleted = deleted))) return
+            if (!send(deviceId, snapshot.deletionMessage(deleted))) return
             peer.deleted = peer.deleted.latest(deleted)
         }
         missing.transitions.keys.chunked(TRANSITIONS_PER_MESSAGE).forEach { keys ->
