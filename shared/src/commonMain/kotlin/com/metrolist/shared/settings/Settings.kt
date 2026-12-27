@@ -11,6 +11,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.snapshots.Snapshot
+import com.metrolist.shared.AppIdentity
 import com.metrolist.shared.BuildConfig
 import com.metrolist.shared.api.lyrics.AiProviderPreset
 import com.metrolist.shared.api.lyrics.AiProviderPresets
@@ -876,8 +877,8 @@ class Settings(
     var discordButton1Text by preference("Listen on YouTube Music")
     var discordButton1Url by preference("{song.url}")
     var discordButton2Enabled by preference(true)
-    var discordButton2Text by preference("Visit Metrolist")
-    var discordButton2Url by preference("https://github.com/MetrolistGroup/Metrolist")
+    var discordButton2Text by preference("Visit ${AppIdentity.NAME}")
+    var discordButton2Url by preference(AppIdentity.REPOSITORY_URL)
     var discordUsername by preference("")
     var discordName by preference("")
     var discordAvatar by preference("")

@@ -1,5 +1,6 @@
 package com.metrolist.shared.cast.sendspin
 
+import com.metrolist.shared.AppIdentity
 import com.metrolist.shared.cast.CastDevice
 import com.metrolist.shared.cast.CastError
 import com.metrolist.shared.cast.CastSession
@@ -35,7 +36,7 @@ import kotlin.concurrent.Volatile
 import kotlin.time.Duration.Companion.seconds
 
 internal const val SENDSPIN_DEFAULT_PATH = "/sendspin"
-internal const val SENDSPIN_APP_NAME = "Metrolist"
+internal const val SENDSPIN_APP_NAME = AppIdentity.NAME
 
 /** The connection, message loop and failure handling that both directions share. */
 internal abstract class SendspinSession(

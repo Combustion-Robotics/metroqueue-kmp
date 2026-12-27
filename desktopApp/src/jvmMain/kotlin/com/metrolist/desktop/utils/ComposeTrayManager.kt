@@ -15,6 +15,7 @@ import com.metrolist.desktop.state.playback.PlayerState
 import com.metrolist.desktop.window.DesktopApplicationScope
 import com.metrolist.desktop.window.IconResources
 import com.metrolist.desktop.window.runOnDesktopUiThread
+import com.metrolist.shared.AppIdentity
 import com.metrolist.shared.generated.resources.Res
 import com.metrolist.shared.generated.resources.logo
 import com.metrolist.shared.generated.resources.tray_by
@@ -237,7 +238,7 @@ object ComposeTrayManager {
                 } else {
                     stringResource(Res.string.tray_tooltip_paused, title, artistStr)
                 }
-            } ?: "Metrolist"
+            } ?: AppIdentity.NAME
 
         val currentArtistLabel =
             currentTrack?.let { track ->

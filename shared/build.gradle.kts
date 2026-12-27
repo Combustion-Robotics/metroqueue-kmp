@@ -10,6 +10,7 @@ import org.gradle.api.tasks.InputFile
 import org.gradle.api.tasks.OutputDirectory
 import org.gradle.api.tasks.PathSensitive
 import org.gradle.api.tasks.PathSensitivity
+import org.gradle.api.tasks.Sync
 import org.gradle.api.tasks.TaskAction
 import org.gradle.api.tasks.testing.Test
 import org.gradle.api.tasks.testing.logging.TestExceptionFormat
@@ -575,9 +576,44 @@ tasks.named<Test>("desktopTest") {
     }
 }
 
+// Upstream and Crowdin own the locale catalogs, so the app name is swapped at build time instead of in 60 files.
+val brandComposeResources =
+    tasks.register<Sync>("brandComposeResources") {
+        // These strings credit or describe Metrolist itself.
+        val upstreamKeys =
+            listOf(
+                "account_menu_license",
+                "classic_recommendations_desc",
+                "classic_recommendations_desc_desktop",
+                "credits_creator",
+                "support_prompt_message",
+            )
+        val upstreamStrings = upstreamKeys.map { "name=\"$it\"" }
+        // Short Latin suffixes are case endings that do not fit the new name; longer ones are compound words.
+        val upstreamName = Regex("Metrolist(?!Group)([a-z\\u00df-\\u017f]*)")
+        inputs.property("upstreamKeys", upstreamKeys)
+        inputs.property("upstreamName", upstreamName.pattern)
+        filteringCharset = "UTF-8"
+        from("src/commonMain/composeResources")
+        into(layout.buildDirectory.dir("generated/brandedComposeResources"))
+        filesMatching("values*/strings.xml") {
+            filter { line ->
+                if (upstreamStrings.any(line::contains)) {
+                    line
+                } else {
+                    upstreamName.replace(line) { match ->
+                        val suffix = match.groupValues[1]
+                        if (suffix.length > 4) "MetroQueue-$suffix" else "MetroQueue"
+                    }
+                }
+            }
+        }
+    }
+
 compose.resources {
     packageOfResClass = "com.metrolist.shared.generated.resources"
     publicResClass = true
+    customDirectory("commonMain", layout.dir(brandComposeResources.map { it.destinationDir }))
 }
 
 tasks.matching { it.name == "generateResourceAccessorsForCommonMain" }.configureEach {

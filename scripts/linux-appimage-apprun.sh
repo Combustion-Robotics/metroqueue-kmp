@@ -47,7 +47,7 @@ install_desktop_entry() {
     esac
     if [ -f "$target" ] && ! is_own_entry "$target"; then return 0; fi
     if [ "$app_id" = com.metrolist.desktop ] && [ -f "$legacy" ] && ! is_own_entry "$legacy"; then return 0; fi
-    icon="$data_home/icons/hicolor/512x512/apps/Metrolist.png"
+    icon="$data_home/icons/hicolor/512x512/apps/$app_id.png"
     mkdir -p "$data_home/applications" "$(dirname "$icon")" || return 1
     cp "$APPDIR/Metrolist.png" "$icon" || return 1
     # Desktop entries unescape strings before parsing quoted Exec arguments.
@@ -74,5 +74,5 @@ install_desktop_entry() {
     fi
 }
 
-install_desktop_entry || printf '%s\n' 'Metrolist could not install its AppImage desktop entry' >&2
+install_desktop_entry || printf '%s\n' 'MetroQueue could not install its AppImage desktop entry' >&2
 exec "$APPDIR/bin/Metrolist" "$@"
