@@ -1,0 +1,101 @@
+name: MetroQueue release
+
+# Android only. Upstream's release.yml publishes to stores and repositories that belong to Metrolist.
+on:
+  workflow_dispatch:
+    inputs:
+      prerelease:
+        description: Mark as a pre-release, which the in-app updater does not offer
+        type: boolean
+        default: false
+
+permissions:
+  contents: read
+
+concurrency:
+  group: metroqueue-release
+  cancel-in-progress: false
+
+jobs:
+  prepare:
+    name: Prepare draft release
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-26.04
+    timeout-minutes: 5
+    permissions:
+      contents: write
+    outputs:
+      tag: ${{ steps.draft.outputs.tag }}
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          persist-credentials: false
+
+      - name: Create or reuse the draft
+        id: draft
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+          PRERELEASE: ${{ inputs.prerelease }}
+        run: |
+          set -euo pipefail
+          version="$(sed -n 's/^appVersion=//p' gradle.properties)"
+          [[ "$version" =~ ^[0-9]+\.[0-9]+\.[0-9]+(-[A-Za-z0-9.-]+)?$ ]] || {
+            echo "::error::Cannot release appVersion '$version'"
+            exit 1
+          }
+          notes="docs/metroqueue-releases/$version.md"
+          test -s "$notes" || { echo "::error::Write the release notes in $notes first"; exit 1; }
+          tag="v$version"
+          options=(--draft --title "$version" --notes-file "$notes" --target "$GITHUB_SHA" "--prerelease=$PRERELEASE")
+          releases="$(gh api "repos/$GITHUB_REPOSITORY/releases?per_page=100")"
+          case "$(jq -r --arg tag "$tag" 'map(select(.tag_name == $tag)) | first | .draft' <<< "$releases")" in
+            null) gh release create "$tag" "${options[@]}" --repo "$GITHUB_REPOSITORY" ;;
+            true) gh release edit "$tag" "${options[@]}" --repo "$GITHUB_REPOSITORY" ;;
+            *) echo "::error::$tag is already published. Raise appVersion and versionCode first."; exit 1 ;;
+          esac
+          echo "tag=$tag" >> "$GITHUB_OUTPUT"
+
+  android:
+    name: Android
+    needs: prepare
+    uses: ./.github/workflows/reusable-android-build.yml
+    permissions:
+      contents: write
+    with:
+      variant: release
+      run-verification: false
+      require-signing: true
+      staging-release-tag: ${{ needs.prepare.outputs.tag }}
+    secrets:
+      GRADLE_ENCRYPTION_KEY: ${{ secrets.GRADLE_ENCRYPTION_KEY }}
+      KEYSTORE_PATH: ${{ secrets.KEYSTORE_PATH || secrets.KEYSTORE }}
+      KEYSTORE_PASSWORD: ${{ secrets.KEYSTORE_PASSWORD }}
+      KEY_ALIAS: ${{ secrets.KEY_ALIAS }}
+      KEY_PASSWORD: ${{ secrets.KEY_PASSWORD }}
+      LASTFM_API_KEY: ${{ secrets.LASTFM_API_KEY }}
+      LASTFM_SECRET: ${{ secrets.LASTFM_SECRET }}
+      LYPRIO_BASE_URL: ${{ secrets.LYPRIO_BASE_URL }}
+      LYPRIO_HMAC_KEY: ${{ secrets.LYPRIO_HMAC_KEY }}
+
+  publish:
+    name: Publish
+    needs: [prepare, android]
+    runs-on: ubuntu-26.04
+    timeout-minutes: 10
+    permissions:
+      contents: write
+    steps:
+      - name: Rename the APK and publish the release
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+          TAG: ${{ needs.prepare.outputs.tag }}
+        run: |
+          set -euo pipefail
+          gh release download "$TAG" --pattern Metrolist.apk --output MetroQueue.apk
+          gh release upload "$TAG" MetroQueue.apk --clobber
+          gh release delete-asset "$TAG" Metrolist.apk --yes
+          gh release edit "$TAG" --draft=false

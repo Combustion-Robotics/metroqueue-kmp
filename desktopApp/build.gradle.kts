@@ -117,7 +117,8 @@ val appVersion = providers.gradleProperty("appVersion").get()
 version = appVersion
 
 // Nightly versions carry their commit as build metadata. scripts/desktop-native-image/package.py applies the same rule.
-val linuxAppId = if (Regex("""\+[0-9a-f]{7,}$""").containsMatchIn(appVersion)) "com.metrolist.desktop.nightly" else "com.metrolist.desktop"
+val desktopAppId = "com.combustion.metroqueue.next"
+val linuxAppId = if (Regex("""\+[0-9a-f]{7,}$""").containsMatchIn(appVersion)) "$desktopAppId.nightly" else desktopAppId
 extra["linuxAppId"] = linuxAppId
 
 val desktopMemoryJvmArgs =
@@ -841,8 +842,8 @@ compose.desktop {
                 "-XX:ErrorFile=${
                     when (platform) {
                         "linux" -> "\$METROLIST_JVM_ERROR_FILE"
-                        "win" -> "\$USERPROFILE/.local/state/metrolist/logs/hs_err_pid%p.log"
-                        else -> "\$HOME/.local/state/metrolist/logs/hs_err_pid%p.log"
+                        "win" -> "\$USERPROFILE/.local/state/metroqueue/metrolist/logs/hs_err_pid%p.log"
+                        else -> "\$HOME/.local/state/metroqueue/metrolist/logs/hs_err_pid%p.log"
                     }
                 }",
             ) + desktopModuleJvmArgs + desktopMemoryJvmArgs
@@ -878,9 +879,9 @@ compose.desktop {
                 } else {
                     versionComponents.joinToString(".")
                 }
-            description = "Metrolist"
-            copyright = "© 2026 Metrolist"
-            vendor = "MetrolistGroup"
+            description = "MetroQueue"
+            copyright = "© 2026 MetroQueue"
+            vendor = "MetroQueue"
 
             appResourcesRootDir.set(nativeResourcesDir)
 
@@ -906,14 +907,14 @@ compose.desktop {
                 jvmArgs += listOf("-Djava.locale.providers=CLDR,SPI", "-Dwebkit.disable.dmabuf.renderer=1")
             }
             macOS {
-                bundleID = "com.metrolist.desktop"
+                bundleID = desktopAppId
                 // Bytedeco's FFmpeg dylibs are built for macOS 15; older systems fail to load them at playback.
                 minimumSystemVersion = "15.0"
                 infoPlist {
                     extraKeysRawXml =
                         """
                         <key>NSLocalNetworkUsageDescription</key>
-                        <string>Metrolist uses the local network to find and control casting devices.</string>
+                        <string>MetroQueue uses the local network to find and control casting devices.</string>
                         <key>NSBonjourServices</key>
                         <array>
                             <string>_fcast._tcp</string>
@@ -925,7 +926,7 @@ compose.desktop {
                         <array>
                             <dict>
                                 <key>CFBundleURLName</key>
-                                <string>Metrolist URL</string>
+                                <string>MetroQueue URL</string>
                                 <key>CFBundleURLSchemes</key>
                                 <array>
                                     <string>metrolist</string>
@@ -937,7 +938,7 @@ compose.desktop {
                 }
                 iconFile.set(project.file("src/desktopMain/resources/logo.icns"))
                 dmgPackageVersion = packageVersion
-                dockName = "Metrolist"
+                dockName = "MetroQueue"
             }
         }
     }
@@ -945,8 +946,8 @@ compose.desktop {
 
 val cdsCache =
     when (platform) {
-        "win" -> "\$LOCALAPPDATA/Metrolist/cache"
-        "mac" -> "\$HOME/Library/Caches/com.metrolist.desktop"
+        "win" -> "\$LOCALAPPDATA/MetroQueue/cache"
+        "mac" -> "\$HOME/Library/Caches/$desktopAppId"
         else -> "\$METROLIST_CDS_CACHE"
     }
 // Compose assigns launcherJvmArgs while registering its tasks after project evaluation.

@@ -7,7 +7,7 @@ import java.time.ZoneOffset
 
 val appVersion = providers.gradleProperty("appVersion").get()
 val linuxAppId = extra["linuxAppId"] as String
-val linuxAppName = if (linuxAppId.endsWith(".nightly")) "Metrolist (nightly)" else "Metrolist"
+val linuxAppName = if (linuxAppId.endsWith(".nightly")) "MetroQueue (nightly)" else "MetroQueue"
 
 // Metrolist Manager installs a portable ZIP only when this matches its own architecture.
 val windowsManifestArchitecture =
@@ -61,7 +61,7 @@ Name=$linuxAppName
 Exec=Metrolist %u
 Icon=Metrolist
 StartupWMClass=$linuxAppId
-Comment=Metrolist music client
+Comment=MetroQueue music client
 Categories=AudioVideo;Player;
 Terminal=false
 MimeType=x-scheme-handler/metrolist;x-scheme-handler/metrolist-auth;
@@ -79,6 +79,10 @@ MimeType=x-scheme-handler/metrolist;x-scheme-handler/metrolist-auth;
                 .readText()
                 .replace("com.metrolist.desktop", linuxAppId)
                 .replace("<name>Metrolist</name>", "<name>$linuxAppName</name>")
+                .replace("Metrolist is a", "MetroQueue is a")
+                .replace("MetrolistGroup/Metrolist", "Combustion-Robotics/metroqueue-kmp")
+                .replace("cc.metrolist", "com.combustion")
+                .replace("MetrolistGroup", "Combustion-Robotics")
                 .replace("@VERSION@", appVersion)
                 .replace("@DATE@", LocalDate.now(ZoneOffset.UTC).toString()),
         )
@@ -311,14 +315,14 @@ fi
 
 # Keep archives outside read-only installations, including AppImage mounts and Flatpak's /app.
 case "$XDG_CACHE_HOME" in
-    /*) METROLIST_CDS_CACHE="$XDG_CACHE_HOME/metrolist" ;;
-    *) METROLIST_CDS_CACHE="$HOME/.cache/metrolist" ;;
+    /*) METROLIST_CDS_CACHE="$XDG_CACHE_HOME/metroqueue/metrolist" ;;
+    *) METROLIST_CDS_CACHE="$HOME/.cache/metroqueue/metrolist" ;;
 esac
 export METROLIST_CDS_CACHE
 
 case "$XDG_STATE_HOME" in
-    /*) METROLIST_LOG_DIR="$XDG_STATE_HOME/metrolist/logs" ;;
-    *) METROLIST_LOG_DIR="$HOME/.local/state/metrolist/logs" ;;
+    /*) METROLIST_LOG_DIR="$XDG_STATE_HOME/metroqueue/metrolist/logs" ;;
+    *) METROLIST_LOG_DIR="$HOME/.local/state/metroqueue/metrolist/logs" ;;
 esac
 METROLIST_JVM_ERROR_FILE="$(printf '%s' "$METROLIST_LOG_DIR" | sed 's/%/%%/g')/hs_err_pid%p.log"
 export METROLIST_JVM_ERROR_FILE
@@ -352,7 +356,7 @@ if [ "$has_wayland" = "1" ] && [ "${METROLIST_USE_WAYLAND:-}" != "0" ] &&
     status=$?
     case "$status" in 129|130|137|143) exit "$status" ;; esac
     if [ "$status" -ne 0 ] && [ -s "$attempt_file" ]; then
-        printf '%s\n' 'Metrolist Wayland failed, retrying with XWayland' >&2
+        printf '%s\n' 'MetroQueue Wayland failed, retrying with XWayland' >&2
         export METROLIST_WAYLAND_FALLBACK="${METROLIST_USE_WAYLAND-}"
         export METROLIST_USE_WAYLAND=0 GDK_BACKEND=x11
         export GDK_GL="${GDK_GL:-disable}"
@@ -418,7 +422,7 @@ fun registerWindowsPortableArchive(
                 val manifest =
                     mapOf(
                         "schema" to 1,
-                        "appId" to "com.metrolist.desktop",
+                        "appId" to "com.combustion.metroqueue.next",
                         "version" to manifestVersion,
                         "platform" to "windows",
                         "architecture" to manifestArchitecture,

@@ -192,6 +192,9 @@ private fun hatPath() =
 private fun DrawScope.drawHat(hat: Path) {
     withTransform({
         scale(size.width / LOGO_UNITS, size.height / LOGO_UNITS, Offset.Zero)
+        // MetroQueue's note is narrower and further right than the glyph the hat was drawn for.
+        translate(269f, 92f)
+        scale(0.76f, 0.76f, Offset.Zero)
         rotate(-8f, Offset(560f, 170f))
     }) {
         val outline = Stroke(width = 28f)

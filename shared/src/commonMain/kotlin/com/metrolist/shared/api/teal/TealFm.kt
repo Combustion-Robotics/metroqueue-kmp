@@ -5,6 +5,7 @@
 
 package com.metrolist.shared.api.teal
 
+import com.metrolist.shared.AppIdentity
 import com.metrolist.shared.BuildConfig
 import com.metrolist.shared.api.ScrobbleApiException
 import com.metrolist.shared.api.ScrobbleFailureDisposition
@@ -183,7 +184,7 @@ object TealFm {
             duration?.takeIf { it > 0L }?.let { put("duration", it) }
             album?.limitUtf8()?.takeIf { it.isNotBlank() }?.let { put("releaseName", it) }
             put("playedTime", playedAt.toString())
-            put("submissionClientAgent", "com.metrolist.music/${BuildConfig.APP_VERSION}")
+            put("submissionClientAgent", "${AppIdentity.NAME}/${BuildConfig.APP_VERSION}")
             put("musicServiceUri", MUSIC_SERVICE_URI)
         }
     }

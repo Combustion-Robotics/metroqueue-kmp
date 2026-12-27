@@ -50,7 +50,7 @@ class AppRunTest(unittest.TestCase):
         self.launch()
         entry = self.data / 'applications/com.metrolist.desktop.desktop'
         self.assertTrue(entry.is_file())
-        self.assertEqual(b'icon', (self.data / 'icons/hicolor/512x512/apps/Metrolist.png').read_bytes())
+        self.assertEqual(b'icon', (self.data / 'icons/hicolor/512x512/apps/com.metrolist.desktop.png').read_bytes())
         self.assertNotIn(str(self.app), entry.read_text())
         self.assertIn('StartupWMClass=com.metrolist.desktop\n', entry.read_text())
         shutil.rmtree(self.app)

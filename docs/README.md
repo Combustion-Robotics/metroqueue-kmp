@@ -12,6 +12,7 @@ Read these when working on the corresponding feature. They are not prerequisites
 
 | Area | Reference |
 | --- | --- |
+| What MetroQueue changes about Metrolist's identity | [MetroQueue identity](metroqueue-identity.md) |
 | Desktop packaging, login, logs and runtime | [Desktop](desktop.md) |
 | Desktop Native Image builds and metadata | [Native Image](desktop-native-image.md) |
 | Package-manager recipes and distribution automation | [Distribution](distribution.md) |

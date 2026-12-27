@@ -124,7 +124,7 @@ object LinuxSecretServiceProbe {
                 assertEquals(
                     0,
                     runCredentialCommand(
-                        listOf("secret-tool", "store", "--label=Metrolist Desktop Secrets") + attributes,
+                        listOf("secret-tool", "store", "--label=MetroQueue Desktop Secrets") + attributes,
                         legacyPayload,
                     ).exit,
                 )
@@ -175,8 +175,15 @@ object LinuxSecretServiceProbe {
                 assertEquals(
                     1,
                     runLinuxCredentialCommand(
-                        listOf("secret-tool", "store", "--label=Metrolist Desktop Secrets") +
-                            listOf("service", "com.metrolist.desktop", "schema", "metrolist-settings", "account", "desktop-secrets"),
+                        listOf("secret-tool", "store", "--label=MetroQueue Desktop Secrets") +
+                            listOf(
+                                "service",
+                                "com.combustion.metroqueue.next",
+                                "schema",
+                                "metrolist-settings",
+                                "account",
+                                "desktop-secrets",
+                            ),
                         "innerTubeCookie=must-not-replace-unreadable",
                     ).exit,
                 )

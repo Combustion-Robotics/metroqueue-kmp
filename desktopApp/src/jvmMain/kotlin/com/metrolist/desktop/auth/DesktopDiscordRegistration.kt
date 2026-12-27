@@ -2,6 +2,7 @@ package com.metrolist.desktop.auth
 
 import com.metrolist.desktop.utils.AppLogger
 import com.metrolist.desktop.utils.registerWindowsUriHandler
+import com.metrolist.shared.AppIdentity
 import com.metrolist.shared.utils.OsUtil
 import com.metrolist.shared.utils.XdgUtils
 import com.sun.jna.platform.win32.Advapi32Util
@@ -133,5 +134,5 @@ private fun runRegistrationCommand(command: List<String>): String? {
     return if (process.exitValue() == 0) process.inputStream.bufferedReader().use { it.readText() } else null
 }
 
-private const val DISCORD_DESKTOP_FILE = "com.metrolist.desktop.discord-auth.desktop"
+private const val DISCORD_DESKTOP_FILE = "${AppIdentity.DESKTOP_APP_ID}.discord-auth.desktop"
 private const val DISCORD_MIME_TYPE = "x-scheme-handler/metrolist-auth"
