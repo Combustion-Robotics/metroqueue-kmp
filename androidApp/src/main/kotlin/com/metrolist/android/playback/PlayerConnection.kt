@@ -30,7 +30,6 @@ import com.metrolist.shared.model.RadioQueueChip
 import com.metrolist.shared.model.SongItem
 import com.metrolist.shared.model.isLive
 import com.metrolist.shared.model.isPodcast
-import com.metrolist.shared.playback.ANY_QUEUE_MIX
 import com.metrolist.shared.playback.CACHED_AUDIO_PROFILE_ID
 import com.metrolist.shared.playback.MusicQueue
 import com.metrolist.shared.playback.MusicQueueEntry
@@ -1304,8 +1303,11 @@ class PlayerConnection(
         musicService?.mixingAnalysis?.enqueue(playlistId, songs)
     }
 
-    override fun requestMixingAnalysis(songs: List<SongItem>) {
-        musicService?.mixingAnalysis?.request(ANY_QUEUE_MIX, songs)
+    override fun requestMixingAnalysis(
+        songs: List<SongItem>,
+        playlistId: String,
+    ) {
+        musicService?.mixingAnalysis?.request(playlistId, songs)
     }
 
     /** Analyzes the pair open in the transition editor before the rest of its playlist. */

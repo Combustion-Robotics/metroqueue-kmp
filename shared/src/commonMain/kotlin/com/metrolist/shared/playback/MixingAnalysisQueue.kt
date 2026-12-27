@@ -40,6 +40,9 @@ private const val LONG_REQUEST_PAUSE_MS = 15_000L
 private const val MAX_REQUEST_FAILURES = 3
 private const val BLOCKED_REQUEST_PAUSE_MS = 30 * 60_000L
 
+// An analysis reads the whole song, about 4 MB each.
+private const val MAX_REQUESTED_SONGS = 50
+
 /** Long enough to fade in and out, analyzed or not. */
 internal val SongItem.canMix get() = (duration ?: 0L) >= 3L
 
@@ -319,14 +322,15 @@ class MixingAnalysisQueue(
         requests.trySend { add(playlistId, songs) }
     }
 
-    /** Analyzes [songs] even when nothing is about to play them, downloading the ones without local audio. */
+    /** Analyzes the first [MAX_REQUESTED_SONGS] of [songs] even when nothing is about to play them, downloading the ones without local audio. */
     fun request(
         playlistId: String,
         songs: List<SongItem>,
     ) {
         requests.trySend {
-            add(playlistId, songs)
-            songs.forEach { if (it.id in pending) requested += it.id }
+            val next = songs.take(MAX_REQUESTED_SONGS)
+            add(playlistId, next)
+            next.forEach { if (it.id in pending) requested += it.id }
         }
     }
 
