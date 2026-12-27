@@ -3325,6 +3325,19 @@
     <string name="automix_mobile_data">Use mobile data for Mix</string>
     <!-- Translators: Dialog message shown when allowing Mix to use mobile data. -->
     <string name="automix_mobile_data_confirm">Songs that are not cached will be downloaded a second time over mobile data.</string>
+    <!-- Translators: Button in the queue that puts the coming songs in the order that blends best, by tempo and musical key. -->
+    <string name="smart_reorder">Smart Reorder</string>
+    <!-- Translators: Message after Smart Reorder changed the order of the queue. -->
+    <string name="smart_reorder_done">Playing in the order that mixes best</string>
+    <!-- Translators: Message after Smart Reorder changed the queue without knowing the tempo and key of some songs. %1$d is the number of those songs. -->
+    <plurals name="smart_reorder_not_analyzed">
+        <item quantity="one">Reordered. %1$d song isn't analyzed yet, so it's at the end.</item>
+        <item quantity="other">Reordered. %1$d songs aren't analyzed yet, so they're at the end.</item>
+    </plurals>
+    <!-- Translators: Message when Smart Reorder found nothing to change. -->
+    <string name="smart_reorder_unchanged">These songs are already in the best order</string>
+    <!-- Translators: Message when Smart Reorder cannot work because the tempo and key of the songs are unknown. Mix analyzes songs shortly before they play. -->
+    <string name="smart_reorder_analyzing">These songs aren't analyzed yet, so the order didn't change. Try again after they have played with Mix on.</string>
     <!-- Translators: Name of the feature that blends a playlist's songs with DJ-style transitions; label of its switch in the playlist's header and menu. A music mix, not a mixture. -->
     <string name="mixing_enable">Mix</string>
     <!-- Translators: Spoken description of a song's tempo next to its number in a playlist with Mix on, e.g. "128 BPM" (beats per minute). -->

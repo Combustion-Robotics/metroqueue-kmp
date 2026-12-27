@@ -49,6 +49,7 @@ import com.metrolist.shared.ui.player.QueueEvent
 import com.metrolist.shared.ui.player.QueueScreen
 import com.metrolist.shared.ui.player.QueueScreenState
 import com.metrolist.shared.ui.player.QueueTrack
+import com.metrolist.shared.ui.player.smartReorderQueue
 import com.metrolist.shared.utils.formatQueueDuration
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.launch
@@ -299,6 +300,27 @@ internal fun DesktopQueueContent(
 
                         QueueEvent.ToggleShuffle -> {
                             PlayerState.toggleShuffle()
+                        }
+
+                        QueueEvent.SmartReorder -> {
+                            AppState.scope.launch {
+                                smartReorderQueue(
+                                    queue = queueState.entries.map { it.key to it.song },
+                                    currentKey = queueState.entries.getOrNull(queueState.currentIndex)?.key,
+                                    currentKeys = {
+                                        PlayerState.queue.state.value.entries
+                                            .map { it.key }
+                                    },
+                                    snackbarHostState = AppState.snackbarHostState,
+                                    reorder = { keys ->
+                                        val indices =
+                                            PlayerState.queue.state.value.entries
+                                                .withIndex()
+                                                .associate { it.value.key to it.index }
+                                        PlayerState.reorderQueue(keys.mapNotNull(indices::get))
+                                    },
+                                )
+                            }
                         }
 
                         QueueEvent.CycleRepeat -> {
