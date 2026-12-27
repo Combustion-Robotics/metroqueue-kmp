@@ -437,11 +437,18 @@ internal class SceneRenderer(
                 val side = dx * lightDir / hw
                 val cap =
                     when {
-                        !spec.snowy -> 0
-                        height < 16 || hz > 0.6f -> 1
-                        else ->
+                        !spec.snowy -> {
+                            0
+                        }
+
+                        height < 16 || hz > 0.6f -> {
+                            1
+                        }
+
+                        else -> {
                             1 + (if (u < 0.8f) 1 else 0) + (if (hash(x, i, seed + 75) > 0.5f) 1 else 0) +
                                 (if (height > 80 && u < 0.5f) 1 else 0)
+                        }
                     }
                 for (y in y0..y1) {
                     val fromTop = y - y0
@@ -671,16 +678,24 @@ internal class SceneRenderer(
         val ex = if (lightDir > 0) x + bw - 1 else x
         for (y in top until bottom) put(ex, y, rim)
         when {
-            r < 0.2f -> rect(x - 1, top - 1, bw + 2, 1, rim)
+            r < 0.2f -> {
+                rect(x - 1, top - 1, bw + 2, 1, rim)
+            }
+
             r < 0.4f && bw > 9 -> {
                 rect(x + 2, top - 6, bw - 4, 6, c)
                 rect(x + 2, top - 6, bw - 4, 1, rim)
             }
-            r < 0.52f && !far && bw > 8 -> waterTower(x + bw / 2 - 2, top, c, rim)
+
+            r < 0.52f && !far && bw > 8 -> {
+                waterTower(x + bw / 2 - 2, top, c, rim)
+            }
+
             r < 0.66f -> {
                 line(x + bw / 2, top - 9, x + bw / 2, top - 1, c)
                 beacon(x + bw / 2, top - 10)
             }
+
             !far -> {
                 rect(x + 2, top - 2, 3, 2, c)
                 if (bw > 10) rect(x + bw - 5, top - 3, 2, 3, c)
@@ -1340,8 +1355,14 @@ internal class SceneRenderer(
             val x = wrap(f.x[i] + t * (1.5 + layer) + sway, w)
             val c = if (i % 4 == 1) pink else soft
             when (layer) {
-                0 -> plot(x, y, c, 0.4f)
-                1 -> plot(x, y, c, 0.8f)
+                0 -> {
+                    plot(x, y, c, 0.4f)
+                }
+
+                1 -> {
+                    plot(x, y, c, 0.8f)
+                }
+
                 else -> {
                     plot(x, y, c, 0.95f)
                     plot(x + 1, y, c, 0.55f)
@@ -1370,11 +1391,16 @@ internal class SceneRenderer(
                     plot(x + 1, y, d, 0.85f)
                     if (close) plot(x - 1, y, c, 0.6f)
                 }
+
                 1 -> {
                     plot(x, y, c, 0.95f)
                     plot(x + 1, y + 1, d, 0.8f)
                 }
-                2 -> plot(x, y, d, 0.9f)
+
+                2 -> {
+                    plot(x, y, d, 0.9f)
+                }
+
                 else -> {
                     plot(x, y, c, 0.95f)
                     plot(x, y + 1, d, 0.85f)
