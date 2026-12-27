@@ -39,7 +39,7 @@ def configurations(target, agent, experiment=False):
     paths = [METADATA, METADATA / 'application', METADATA / system]
     paths += [METADATA / 'nucleus' / pack for pack in packs]
     if not experiment:
-        paths += [METADATA / 'wry']
+        paths += [METADATA / 'wry', METADATA / 'discord-voice-bot']
     if agent and (agent / 'reachability-metadata.json').is_file():
         paths.append(agent)
     return paths
@@ -151,9 +151,9 @@ def windows_resources(work, version, rc=None):
         f'1 24 {quoted(directory / "metrolist.manifest")}',
         '1 VERSIONINFO', f'FILEVERSION {numeric}', f'PRODUCTVERSION {numeric}', 'BEGIN',
         '  BLOCK "StringFileInfo"', '  BEGIN', '    BLOCK "040904B0"', '    BEGIN',
-        '      VALUE "FileDescription", "Metrolist"', f'      VALUE "FileVersion", "{version}"',
+        '      VALUE "FileDescription", "MetroQueue"', f'      VALUE "FileVersion", "{version}"',
         '      VALUE "InternalName", "Metrolist"', '      VALUE "OriginalFilename", "Metrolist.exe"',
-        '      VALUE "ProductName", "Metrolist"', f'      VALUE "ProductVersion", "{version}"',
+        '      VALUE "ProductName", "MetroQueue"', f'      VALUE "ProductVersion", "{version}"',
         '    END', '  END', '  BLOCK "VarFileInfo"', '  BEGIN', '    VALUE "Translation", 0x0409, 0x04B0', '  END', 'END', '']),
         encoding='utf-8')
     if rc is None:

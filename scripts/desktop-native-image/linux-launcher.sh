@@ -120,7 +120,7 @@ if [ "$has_wayland" = "1" ] && [ "${METROLIST_USE_WAYLAND:-}" != "0" ] &&
     status=$?
     case "$status" in 129|130|137|143) exit "$status" ;; esac
     if [ "$status" -ne 0 ] && [ -s "$attempt_file" ]; then
-        printf '%s\n' 'Metrolist Wayland failed, retrying with XWayland' >&2
+        printf '%s\n' 'MetroQueue Wayland failed, retrying with XWayland' >&2
         export METROLIST_WAYLAND_FALLBACK="${METROLIST_USE_WAYLAND-}"
         export METROLIST_USE_WAYLAND=0 GDK_BACKEND=x11
         export GDK_GL="${GDK_GL:-disable}"

@@ -10,6 +10,7 @@ package com.metrolist.desktop.ui.layouts
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.widthIn
@@ -73,6 +74,7 @@ import com.metrolist.shared.generated.resources.listen_together_guest_choice_tit
 import com.metrolist.shared.generated.resources.listen_together_guest_queue
 import com.metrolist.shared.generated.resources.listen_together_guest_solo
 import com.metrolist.shared.playback.ffmpeg.LinuxAudioOutput
+import com.metrolist.shared.remoteapi.BrowserRemotePairingHost
 import com.metrolist.shared.ui.components.AlertDialog
 import com.metrolist.shared.ui.components.CollectionHeaderNavigation
 import com.metrolist.shared.ui.components.LoadingScreen
@@ -90,6 +92,8 @@ import com.metrolist.shared.ui.navigation.ContentMaxWidth
 import com.metrolist.shared.ui.navigation.LocalNavigator
 import com.metrolist.shared.ui.navigation.NavigationTransition
 import com.metrolist.shared.ui.navigation.Screen
+import com.metrolist.shared.ui.vibe.VibeEditScreen
+import com.metrolist.shared.ui.vibe.VibesScreen
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withTimeoutOrNull
@@ -138,6 +142,7 @@ fun AppContentHost(
     ListenTogetherGlobalEvents(ListenTogetherState.listenTogetherManager) { AppState.snackbarHostState.showSnackbar(it) }
     val deviceConnectState by DesktopDeviceConnect.manager.state.collectAsState()
     SendspinPairingHost()
+    BrowserRemotePairingHost()
     DeviceConnectPairingHost(
         state = deviceConnectState,
         onApprovePairing = DesktopDeviceConnect.manager::approvePairing,
@@ -227,7 +232,7 @@ fun AppContentHost(
                     )
                 }
 
-                Screen.Library, Screen.Statistics, Screen.ListenTogether -> {
+                Screen.Library, Screen.Statistics, Screen.ListenTogether, Screen.Vibes, is Screen.VibeEdit -> {
                     Box(Modifier.fillMaxSize(), contentAlignment = Alignment.TopCenter) {
                         Box(Modifier.widthIn(max = ContentMaxWidth).fillMaxSize()) {
                             when (destination) {
@@ -242,6 +247,23 @@ fun AppContentHost(
 
                                 Screen.Statistics -> {
                                     StatsScreen()
+                                }
+
+                                Screen.Vibes -> {
+                                    VibesScreen(
+                                        onNavigateBack = null,
+                                        onEdit = { navigator.navigate(Screen.VibeEdit(it)) },
+                                        showTitle = false,
+                                        contentPadding = PaddingValues(bottom = 100.dp),
+                                    )
+                                }
+
+                                is Screen.VibeEdit -> {
+                                    VibeEditScreen(
+                                        vibeId = destination.id,
+                                        onNavigateBack = { navigator.goBack() },
+                                        contentPadding = PaddingValues(bottom = 100.dp),
+                                    )
                                 }
 
                                 else -> {

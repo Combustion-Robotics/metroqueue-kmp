@@ -6,6 +6,7 @@
 package com.metrolist.shared.remoteapi
 
 import com.metrolist.shared.api.YouTubeRepository
+import com.metrolist.shared.api.withThumbnailSize
 import com.metrolist.shared.db.MusicDatabase
 import com.metrolist.shared.db.entities.PlaylistEntity
 import com.metrolist.shared.db.entities.toSongItem
@@ -38,6 +39,18 @@ internal fun JsonObjectBuilder.putSong(song: SongItem) {
     }
     song.duration?.let { put("duration_seconds", it) }
 }
+
+/** The cover, at most [size] pixels wide where the image server scales it. Covers stored on this device have no address to share. */
+internal fun JsonObjectBuilder.putArtwork(
+    song: SongItem,
+    size: Int,
+) {
+    val url = song.thumbnail?.takeIf { it.startsWith("https://") } ?: return
+    put("artwork_url", url.withThumbnailSize("w$size-h$size"))
+}
+
+/** The size of the covers in lists, which a client gets when it passes with_artwork. */
+internal const val LIST_ARTWORK_SIZE = 160
 
 internal fun SongItem.toJson(): JsonObject = buildJsonObject { putSong(this@toJson) }
 

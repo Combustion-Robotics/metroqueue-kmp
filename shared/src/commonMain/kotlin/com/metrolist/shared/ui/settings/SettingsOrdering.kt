@@ -71,6 +71,7 @@ internal fun List<SettingsGroupRegistration>.prioritized(page: SettingsPageId): 
                         "showHomeTab",
                         "showSearchTab",
                         "showLibraryTab",
+                        "showVibesTab",
                         "slimNavigation",
                         "forceBottomNavBar",
                         "editSidebar",
@@ -110,6 +111,7 @@ internal fun List<SettingsGroupRegistration>.prioritized(page: SettingsPageId): 
                         "persistentShuffle",
                         "legacyShuffle",
                         "addToQueueBeforeUpcoming",
+                        "newRadioAfterAddedSongs",
                         "preventDuplicates",
                     )
                 }
@@ -142,6 +144,7 @@ internal fun List<SettingsGroupRegistration>.prioritized(page: SettingsPageId): 
                         "lyricsTextSize",
                         "lyricsColor",
                         "lyricsAnimation",
+                        "lyricsBeatEffects",
                         "lyricsAlwaysShowBackgroundLines",
                         "lyricsLineSpacing",
                         "subtitleTextSize",

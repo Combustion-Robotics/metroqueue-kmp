@@ -12,6 +12,11 @@
 package com.metrolist.shared.deviceconnect
 
 import androidx.compose.runtime.snapshotFlow
+import com.metrolist.shared.db.MusicDatabase
+import com.metrolist.shared.deviceconnect.data.DEVICE_DATA_VERSION
+import com.metrolist.shared.deviceconnect.data.DeviceDataMessage
+import com.metrolist.shared.deviceconnect.data.DeviceDataStore
+import com.metrolist.shared.deviceconnect.data.DeviceDataSync
 import com.metrolist.shared.settings.Settings
 import com.metrolist.shared.utils.Logger
 import com.metrolist.shared.utils.WHITESPACE_REGEX
@@ -47,6 +52,7 @@ import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.flow
+import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.Mutex
@@ -54,6 +60,7 @@ import kotlinx.coroutines.sync.Semaphore
 import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
 import kotlinx.coroutines.withTimeoutOrNull
+import org.koin.mp.KoinPlatform
 import kotlin.concurrent.Volatile
 import kotlin.time.Duration.Companion.milliseconds
 import kotlin.time.TimeMark
@@ -83,6 +90,8 @@ class DeviceConnectManager
         private val localAddressProvider: () -> Set<String> = { getLocalIpV4Addresses().toSet() },
         private val pairingTimeSource: TimeSource = TimeSource.Monotonic,
         dispatcher: CoroutineDispatcher = Dispatchers.Default,
+        /** Null leaves the data sync out. */
+        dataStore: (() -> DeviceDataStore)? = null,
     ) {
         constructor(
             serverPort: Int = 0,
@@ -92,6 +101,7 @@ class DeviceConnectManager
             AccountIdentity::snapshot,
             { buildLocalDeviceInfo(localDeviceType) },
             requestedServerPort = serverPort,
+            dataStore = ::sharedDeviceDataStore,
         )
 
         enum class PeerState {
@@ -123,6 +133,8 @@ class DeviceConnectManager
             val sas: String = "",
             val requiresApproval: Boolean,
             val expiresAtEpochMs: Long,
+            /** The other device is a signed-out TV that gets a copy of this device's library. */
+            val sharesLibrary: Boolean = false,
         )
 
         data class PairedDevice(
@@ -155,8 +167,20 @@ class DeviceConnectManager
         private val scope = CoroutineScope(SupervisorJob() + dispatcher)
         private val _state = MutableStateFlow(State())
         val state: StateFlow<State> = _state.asStateFlow()
+        private val dataSync = dataStore?.let { DeviceDataSync(scope, it, ::sendData) }
 
         @Volatile private var context: Any? = null
+
+        /** A signed-out TV may pair with a signed-in device and then shows that device's library. */
+        @Volatile var isTv = false
+
+        /** Reads this device's library, or the songs of one playlist, for a paired signed-out TV. */
+        @Volatile var librarySource: (suspend (playlistId: String?) -> ByteArray?)? = null
+
+        private val _libraryDevices = MutableStateFlow<Set<String>>(emptySet())
+
+        /** The connected devices that share their library with this signed-out TV. */
+        val libraryDevices: StateFlow<Set<String>> = _libraryDevices.asStateFlow()
 
         private var server: LocalDeviceServer? = null
 
@@ -267,6 +291,18 @@ class DeviceConnectManager
                 return
             }
             enableRuntime(context)
+        }
+
+        /** Asks a device in [libraryDevices] for its library, or for the songs of one playlist. */
+        suspend fun requestLibrary(
+            deviceId: String,
+            playlistId: String? = null,
+        ): ByteArray? {
+            val session =
+                stateMutex.withLock {
+                    connections.values.firstOrNull { it.device.id == deviceId && it.device.state == PeerState.CONNECTED && !it.closing }
+                }
+            return session?.library?.request(playlistId)
         }
 
         fun updateServerPort(port: Int) {
@@ -501,6 +537,29 @@ class DeviceConnectManager
                     connections.values.firstOrNull { it.device.id == deviceId && it.supportsPlayback() }
                 } ?: return false
             return session.queuePlayback(message)
+        }
+
+        private suspend fun sendData(
+            deviceId: String,
+            bytes: ByteArray,
+        ): Boolean {
+            val session =
+                stateMutex.withLock {
+                    connections.values.firstOrNull { it.device.id == deviceId && it.supportsData() }
+                } ?: return false
+            return session.sendData(bytes)
+        }
+
+        fun updateDataSync(enabled: Boolean) {
+            if (settings.deviceConnectSyncData == enabled) return
+            settings.deviceConnectSyncData = enabled
+            scope.launch {
+                val sessions = stateMutex.withLock { connections.values.filter { it.device.state == PeerState.CONNECTED } }
+                sessions.forEach { session ->
+                    runCatching { session.sendDeviceInfo() }.onFailure { session.close() }
+                    stateMutex.withLock { session.updateDataPeer() }
+                }
+            }
         }
 
         fun approvePairing(requestId: String) {
@@ -1284,6 +1343,16 @@ class DeviceConnectManager
                 return sendPlayback(bytes)
             }
 
+            // One device is a signed-out TV and the other is signed in.
+            @Volatile private var isSignedOutTvPair = false
+            private val sharesLibrary get() = isSignedOutTvPair && !identity.anonymous && librarySource != null
+            val library =
+                DeviceConnectLibraryLink(
+                    scope,
+                    sendRequest = { sendPostAuthEncrypted(DcMessageTypes.LIBRARY_REQUEST, it) },
+                    sendChunk = { sendPostAuthEncrypted(DcMessageTypes.LIBRARY, it) },
+                )
+
             private val pairingMutex = Mutex()
             private var outSeq = 0L
             private var lastInSeq = -1L
@@ -1300,9 +1369,30 @@ class DeviceConnectManager
             private val playbackReceiveMutex = Mutex()
             private var playbackTimeoutJob: Job? = null
 
+            @Volatile private var peerDataVersion = 0
+            private var syncsData = false
+            private val dataSendMutex = Mutex()
+            private val dataAssembler = DeviceConnectPlaybackAssembler(DEVICE_CONNECT_DATA_TIMEOUT_MS)
+
             fun supportsPlayback(): Boolean =
                 !closing && device.state == PeerState.CONNECTED &&
                     advertisedPlaybackVersion == DEVICE_CONNECT_PLAYBACK_VERSION && playbackVersion == DEVICE_CONNECT_PLAYBACK_VERSION
+
+            fun supportsData(): Boolean =
+                dataSync != null && settings.deviceConnectSyncData && !isSignedOutTvPair && peerDataVersion >= 1 &&
+                    !closing && device.state == PeerState.CONNECTED
+
+            /** Caller must hold [stateMutex]. */
+            fun updateDataPeer() {
+                val supported = supportsData()
+                if (supported == syncsData) return
+                syncsData = supported
+                if (supported) {
+                    dataSync?.connected(device.id)
+                } else if (connections.values.none { it.device.id == device.id && it.supportsData() }) {
+                    dataSync?.disconnected(device.id)
+                }
+            }
 
             private val logTag: String
                 get() = "[$connectionId]"
@@ -1428,7 +1518,7 @@ class DeviceConnectManager
                     }
                 lastInSeq = wire.seq
                 lastReceivedAt = nowMs()
-                if (wire.type != DcMessageTypes.PLAYBACK && wire.type != DcMessageTypes.PING && wire.type != DcMessageTypes.PONG) {
+                if (wire.type !in DcMessageTypes.UNLOGGED_TYPES) {
                     logDebug("$logTag ← $safeType (enc, seq=${wire.seq})")
                 }
                 val payload =
@@ -1491,7 +1581,20 @@ class DeviceConnectManager
                     }
 
                     is PlaybackChunkPayload -> {
-                        onPlaybackChunk(payload)
+                        if (wire.type == DcMessageTypes.DATA) onDataChunk(payload) else onPlaybackChunk(payload)
+                    }
+
+                    is LibraryRequestPayload -> {
+                        val source = librarySource
+                        if (sharesLibrary && source != null) {
+                            library.answer(payload, source)
+                        } else {
+                            protocolViolation("unexpected library request")
+                        }
+                    }
+
+                    is LibraryChunkPayload -> {
+                        library.onChunk(payload, nowMs())
                     }
 
                     is PingPayload -> {
@@ -1689,6 +1792,7 @@ class DeviceConnectManager
                         resolved = identity.resolved,
                         hasPair = localHasPair,
                         supportsCodePairing = supportsCodePairing,
+                        pairsSignedOutTv = isTv || !identity.anonymous,
                     )
                 localIdentity = payload
                 sendEncrypted(DcMessageTypes.IDENTITY, payload)
@@ -1717,6 +1821,8 @@ class DeviceConnectManager
                 val sameMode = payload.anonymous == identity.anonymous
                 val sameFingerprint = payload.fingerprint == identity.fingerprint
                 val codePairing = local.supportsCodePairing && payload.supportsCodePairing
+                // The code that both people compare authorizes the pair, so a TV without an account does not weaken it.
+                isSignedOutTvPair = codePairing && !sameMode && local.pairsSignedOutTv && payload.pairsSignedOutTv
                 val proofValid =
                     if (codePairing) {
                         identity.resolved && payload.resolved
@@ -1734,7 +1840,8 @@ class DeviceConnectManager
                                 transcriptHash = transcript,
                             )
                     }
-                if (!sameMode || !sameFingerprint || !proofValid) {
+                val sameAccount = sameMode && sameFingerprint
+                if (!(sameAccount || isSignedOutTvPair) || !proofValid) {
                     logWarn("$logTag account mismatch; pairing was rejected.")
                     notifyPeerState(peer.deviceId, device.name, PeerState.ACCOUNT_MISMATCH)
                     rejectAndClose(REJECT_ACCOUNT_MISMATCH)
@@ -2083,6 +2190,7 @@ class DeviceConnectManager
                         sas = if (requiresCodeApproval()) deviceConnectSas(pairSecret ?: return) else "",
                         requiresApproval = requiresApproval,
                         expiresAtEpochMs = pairingExpiresAt,
+                        sharesLibrary = sharesLibrary,
                     )
                 stateMutex.withLock {
                     _state.value =
@@ -2143,6 +2251,9 @@ class DeviceConnectManager
                         playbackPeers.remove(device.id)
                         remote.onPeerDisconnected(device.id, intentional = true)
                     }
+                    if (payload.sharesLibrary && isSignedOutTvPair && identity.anonymous) _libraryDevices.update { it + device.id }
+                    peerDataVersion = payload.dataVersion
+                    updateDataPeer()
                 }
             }
 
@@ -2201,6 +2312,42 @@ class DeviceConnectManager
                 }
             }
 
+            /** Runs only in the session's collector, so the chunks arrive in order. */
+            private suspend fun onDataChunk(payload: PlaybackChunkPayload) {
+                if (closing || dataSync == null) return
+                val message =
+                    try {
+                        val bytes = dataAssembler.accept(payload, nowMs()) ?: return
+                        DcJson.decodeFromString<DeviceDataMessage>(bytes.decodeToString(throwOnInvalidSequence = true))
+                    } catch (_: Exception) {
+                        protocolViolation("invalid data message")
+                        return
+                    }
+                // The peer can answer before this device has finished turning the sync on, and still send after turning it off.
+                stateMutex.withLock {
+                    updateDataPeer()
+                    if (syncsData) dataSync.received(device.id, message)
+                }
+            }
+
+            suspend fun sendData(bytes: ByteArray): Boolean {
+                if (!supportsData() || !ensureSessionIdentityCurrent()) return false
+                return try {
+                    dataSendMutex.withLock {
+                        // Playback messages may go between two chunks, so a large playlist doesn't delay them.
+                        for (chunk in chunkDeviceConnectPlayback(bytes)) {
+                            if (closing || !ensureSessionIdentityCurrent()) return false
+                            sendEncrypted(DcMessageTypes.DATA, chunk)
+                        }
+                    }
+                    true
+                } catch (_: Exception) {
+                    close()
+                    currentCoroutineContext().ensureActive()
+                    false
+                }
+            }
+
             private suspend fun onPing(payload: PingPayload) {
                 sendPostAuthEncrypted(DcMessageTypes.PONG, PongPayload(payload.t))
             }
@@ -2228,6 +2375,10 @@ class DeviceConnectManager
                         playbackVersion = advertisedPlaybackVersion,
                         supportsPlaybackClock = true,
                         supportsPlaybackPitch = true,
+                        sharesLibrary = sharesLibrary,
+                        // A signed-out TV only shows this device's library. Syncing would merge the two.
+                        dataVersion =
+                            if (dataSync != null && settings.deviceConnectSyncData && !isSignedOutTvPair) DEVICE_DATA_VERSION else 0,
                     ),
                 )
             }
@@ -2272,7 +2423,7 @@ class DeviceConnectManager
                 val text = DcJson.encodeToString(wire)
                 check(text.encodeToByteArray().size <= DEVICE_CONNECT_MAX_FRAME_BYTES) { "oversized outbound frame" }
                 channel.send(text)
-                if (type != DcMessageTypes.PLAYBACK && type != DcMessageTypes.PING && type != DcMessageTypes.PONG) {
+                if (type !in DcMessageTypes.UNLOGGED_TYPES) {
                     logDebug("$logTag → $type (enc, seq=$sentSeq)")
                 }
             }
@@ -2324,6 +2475,7 @@ class DeviceConnectManager
                 playbackOutbox.close()
                 playbackTimeoutJob?.cancel()
                 playbackReceiveMutex.withLock { playbackAssembler.clear() }
+                library.close()
                 pairingMutex.withLock { rollbackUnconfirmedPair() }
                 logInfo("$logTag session closed.")
                 val id = device.id
@@ -2338,6 +2490,12 @@ class DeviceConnectManager
                         discoveredEndpoints.failed(id, device.host, device.port)
                     }
                     connections.remove(connectionId)
+                    if (syncsData) {
+                        syncsData = false
+                        // What this session had not delivered yet goes to the remaining one.
+                        val remaining = connections.values.any { it.device.id == id && it.supportsData() }
+                        if (remaining) dataSync?.connected(id) else dataSync?.disconnected(id)
+                    }
                     val connectedSession =
                         connections.values.firstOrNull {
                             it.device.id == id && it.device.state == PeerState.CONNECTED && !it.closing
@@ -2350,6 +2508,7 @@ class DeviceConnectManager
                                 autoConnectRetry.failed(id, autoConnectNowMs())
                             }
                         }
+                        _libraryDevices.update { it - id }
                         val wasPlaybackPeer = playbackPeers.remove(id)
                         if (wasPlaybackPeer || connections.values.none { it.device.id == id && !it.closing }) {
                             remote.onPeerDisconnected(id, intentionalClosure)
@@ -2742,6 +2901,8 @@ class DeviceConnectManager
             private const val MAX_LOG_CHARS = 64 * 1_024
         }
     }
+
+internal fun sharedDeviceDataStore() = DeviceDataStore(KoinPlatform.getKoin().get<MusicDatabase>())
 
 private fun formatTimestampMs(epochMs: Long): String {
     val totalSeconds = epochMs / 1000

@@ -129,8 +129,8 @@ def macos_rpath(launcher):
 def linux_identity(version):
     # desktopApp/build.gradle.kts applies the same rule to the ID it bakes into the app.
     if re.search(r'\+[0-9a-f]{7,}$', version):
-        return 'com.metrolist.desktop.nightly', 'Metrolist (nightly)'
-    return 'com.metrolist.desktop', 'Metrolist'
+        return 'com.combustion.metroqueue.next.nightly', 'MetroQueue (nightly)'
+    return 'com.combustion.metroqueue.next', 'MetroQueue'
 
 
 def package(image, target, destination, version, graal=None):
@@ -156,10 +156,12 @@ def package(image, target, destination, version, graal=None):
         # AppStream validation requires the desktop file and metainfo to be named after the component ID.
         applications = app / 'usr/share/applications'
         applications.mkdir(parents=True)
-        (applications / f'{app_id}.desktop').write_text(f'[Desktop Entry]\nType=Application\nName={app_name}\nExec=Metrolist %u\nIcon=Metrolist\nStartupWMClass={app_id}\nComment=Metrolist music client\nCategories=AudioVideo;Player;\nTerminal=false\nMimeType=x-scheme-handler/metrolist;x-scheme-handler/metrolist-auth;\n')
+        (applications / f'{app_id}.desktop').write_text(f'[Desktop Entry]\nType=Application\nName={app_name}\nExec=Metrolist %u\nIcon=Metrolist\nStartupWMClass={app_id}\nComment=MetroQueue music client\nCategories=AudioVideo;Player;\nTerminal=false\nMimeType=x-scheme-handler/metrolist;x-scheme-handler/metrolist-auth;\n')
         (app / f'{app_id}.desktop').symlink_to(f'usr/share/applications/{app_id}.desktop')
         metainfo = (ROOT / 'flatpak/com.metrolist.desktop.metainfo.xml').read_text()
         metainfo = metainfo.replace('com.metrolist.desktop', app_id).replace('<name>Metrolist</name>', f'<name>{app_name}</name>')
+        metainfo = metainfo.replace('Metrolist is a', 'MetroQueue is a').replace('MetrolistGroup/Metrolist', 'Combustion-Robotics/metroqueue-kmp')
+        metainfo = metainfo.replace('cc.metrolist', 'com.combustion').replace('MetrolistGroup', 'Combustion-Robotics')
         metainfo = metainfo.replace('@VERSION@', version).replace('@DATE@', datetime.now(timezone.utc).date().isoformat())
         (app / 'usr/share/metainfo').mkdir(parents=True)
         (app / f'usr/share/metainfo/{app_id}.metainfo.xml').write_text(metainfo)
@@ -177,7 +179,7 @@ def package(image, target, destination, version, graal=None):
             digest = hashlib.file_digest(stream, 'sha256').hexdigest()
         if digest != checksum.read_text().strip():
             raise ValueError('Windows login helper checksum mismatch')
-        (image / 'install-manifest.json').write_text(json.dumps({'schema':1,'appId':'com.metrolist.desktop','version':version,'platform':'windows','architecture':'x86_64','launcher':'Metrolist.exe'},indent=2)+'\n')
+        (image / 'install-manifest.json').write_text(json.dumps({'schema':1,'appId':'com.combustion.metroqueue.next','version':version,'platform':'windows','architecture':'x86_64','launcher':'Metrolist.exe'},indent=2)+'\n')
         output = destination / (name + '.zip')
         archive(image, output)
     elif target == 'macos-arm64':
@@ -199,17 +201,17 @@ def package(image, target, destination, version, graal=None):
         with (app / 'Info.plist').open('wb') as stream:
             plistlib.dump({
                 'CFBundleExecutable': 'Metrolist',
-                'CFBundleIdentifier': 'com.metrolist.desktop',
-                'CFBundleName': 'Metrolist',
-                'CFBundleDisplayName': 'Metrolist',
+                'CFBundleIdentifier': 'com.combustion.metroqueue.next',
+                'CFBundleName': 'MetroQueue',
+                'CFBundleDisplayName': 'MetroQueue',
                 'CFBundlePackageType': 'APPL',
                 'CFBundleShortVersionString': version.split('-')[0],
                 'CFBundleVersion': version.split('-')[0],
                 'CFBundleIconFile': 'logo.icns',
                 'NSHighResolutionCapable': True,
                 'LSMinimumSystemVersion': macos_minimum_version(binaries),
-                'CFBundleURLTypes': [{'CFBundleURLName': 'Metrolist URL', 'CFBundleURLSchemes': ['metrolist', 'metrolist-auth']}],
-                'NSLocalNetworkUsageDescription': 'Metrolist uses the local network to find and control casting devices.',
+                'CFBundleURLTypes': [{'CFBundleURLName': 'MetroQueue URL', 'CFBundleURLSchemes': ['metrolist', 'metrolist-auth']}],
+                'NSLocalNetworkUsageDescription': 'MetroQueue uses the local network to find and control casting devices.',
                 'NSBonjourServices': ['_fcast._tcp', '_googlecast._tcp', '_sendspin._tcp', '_sendspin-server._tcp'],
             }, stream)
         for path in sorted(binaries, key=lambda path: (path == app / 'MacOS/Metrolist', -len(path.parts), str(path))):

@@ -45,7 +45,12 @@ suspend fun MusicDatabase.importForeignBackup(
                 }
             } ?: throw UnsupportedForeignLibraryException()
         val settings = metadata[BACKUP_SETTINGS_ENTRY].takeIf { isMetrolist }
-        return importForeignLibrary(library.withMetrolistLikes(settings).withPrismArchive(importStaging.directory))
+        return importForeignLibrary(
+            library
+                .withMetrolistLikes(settings)
+                .withMetroQueueTransitions(metadata[METROQUEUE_TRANSITIONS_ENTRY])
+                .withPrismArchive(importStaging.directory),
+        )
     } finally {
         importStaging.close()
         importStaging.directory.deleteRecursively()

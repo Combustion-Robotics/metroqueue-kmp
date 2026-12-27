@@ -275,7 +275,7 @@ actual object Automix {
     ) = MixingAnalysisQueue(
         scope = scope,
         isAnalyzed = dao::hasSongAnalysis,
-        analyze = analyze@{ song, urgent, full, isWanted, publish ->
+        analyze = analyze@{ song, urgent, full, download, isWanted, publish ->
             val device = platform ?: return@analyze null
             val partial = dao.songAnalysis(song.id)?.takeIf { it.isPartial }
             if (!full && partial != null) {
@@ -293,9 +293,9 @@ actual object Automix {
                             if (reason != null) return@transformLatest
                             if (!isWanted()) throw AnalysisDeferredException()
                             val result =
-                                analyzeSong(song.id, urgent, full, partial, publish) {
+                                analyzeSong(song.id, urgent, full, download, partial, publish) {
                                     if (!isWanted()) throw AnalysisDeferredException()
-                                    source(song, urgent)
+                                    source(song, download)
                                 }
                             emit(result)
                         }.first()
@@ -340,6 +340,7 @@ actual object Automix {
         songId: String,
         urgent: Boolean,
         full: Boolean,
+        download: Boolean,
         partial: SongAnalysisEntity?,
         publish: suspend (SongAnalysisEntity) -> Unit,
         source: suspend () -> File?,
@@ -357,7 +358,7 @@ actual object Automix {
             val file = source()
             if (file == null) {
                 // Songs nothing is waiting for are never downloaded, only analyzed once they are cached.
-                if (!urgent) throw AnalysisDeferredException()
+                if (!download) throw AnalysisDeferredException()
                 if (automixCanDownload()) return@withContext null
                 AnalysisStatus.waiting[songId] = AnalysisWait.WIFI
                 throw AnalysisDeferredException()

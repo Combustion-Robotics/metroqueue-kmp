@@ -25,6 +25,7 @@ import androidx.compose.ui.unit.DpOffset
 import androidx.compose.ui.unit.dp
 import com.metrolist.desktop.state.app.AppState
 import com.metrolist.desktop.state.playback.ListenTogetherState
+import com.metrolist.desktop.state.playback.MixingAnalysis
 import com.metrolist.desktop.state.playback.PlayerState
 import com.metrolist.desktop.state.playback.SuggestedSongKeys
 import com.metrolist.desktop.storage.DownloadManager
@@ -38,6 +39,8 @@ import com.metrolist.shared.model.RepeatMode
 import com.metrolist.shared.model.SongItem
 import com.metrolist.shared.model.isPodcast
 import com.metrolist.shared.model.previewAspectRatio
+import com.metrolist.shared.playback.ANY_QUEUE_MIX
+import com.metrolist.shared.playback.QUEUE_SOURCE_ADDED_MANUALLY
 import com.metrolist.shared.playback.QueueRemoval
 import com.metrolist.shared.settings.Settings
 import com.metrolist.shared.settings.displayNames
@@ -49,6 +52,7 @@ import com.metrolist.shared.ui.player.QueueEvent
 import com.metrolist.shared.ui.player.QueueScreen
 import com.metrolist.shared.ui.player.QueueScreenState
 import com.metrolist.shared.ui.player.QueueTrack
+import com.metrolist.shared.ui.player.smartReorderQueue
 import com.metrolist.shared.utils.formatQueueDuration
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.launch
@@ -125,6 +129,7 @@ internal fun DesktopQueueContent(
         uniqueKey = if (isSuggested) "rec_$entryKey" else entryKey.toString(),
         thumbnailAspectRatio = previewAspectRatio,
         checkAiLabel = !isLocal && !isUploaded && !isPodcast && !isUnavailable,
+        isAddedByUser = queueSourceTitle == QUEUE_SOURCE_ADDED_MANUALLY,
     )
 
     val queueSongs = remember(queueState.entries, metadataRevision) { queueState.entries.map { SongMetadataState.apply(it.song) } }
@@ -206,6 +211,7 @@ internal fun DesktopQueueContent(
                         selectedEntryKeys = selectedEntryKeys,
                         currentEntryKey = queueState.entries.getOrNull(queueState.currentIndex)?.key,
                         isPlaying = PlayerState.isPlaying,
+                        queueTitle = PlayerState.queueTitle,
                     ),
                 isListenTogetherGuest = isListenTogetherGuest,
                 isDesktopPanel = true,
@@ -299,6 +305,36 @@ internal fun DesktopQueueContent(
 
                         QueueEvent.ToggleShuffle -> {
                             PlayerState.toggleShuffle()
+                        }
+
+                        QueueEvent.ClearQueue -> {
+                            PlayerState
+                                .removeQueueItems(
+                                    queueState.entries.indices.toSet() - queueState.currentIndex,
+                                )?.let(::showRemovalUndo)
+                            selectedEntryKeys = emptySet()
+                        }
+
+                        QueueEvent.SmartReorder -> {
+                            AppState.scope.launch {
+                                smartReorderQueue(
+                                    queue = queueState.entries.map { it.key to it.song },
+                                    currentKey = queueState.entries.getOrNull(queueState.currentIndex)?.key,
+                                    currentKeys = {
+                                        PlayerState.queue.state.value.entries
+                                            .map { it.key }
+                                    },
+                                    snackbarHostState = AppState.snackbarHostState,
+                                    reorder = { keys ->
+                                        val indices =
+                                            PlayerState.queue.state.value.entries
+                                                .withIndex()
+                                                .associate { it.value.key to it.index }
+                                        PlayerState.reorderQueue(keys.mapNotNull(indices::get))
+                                    },
+                                    analyze = { MixingAnalysis.request(ANY_QUEUE_MIX, it) },
+                                )
+                            }
                         }
 
                         QueueEvent.CycleRepeat -> {

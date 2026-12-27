@@ -78,6 +78,8 @@ internal val navigationSavedStateConfiguration =
                     subclass(Screen.ListenTogetherBlockedUsers::class, Screen.ListenTogetherBlockedUsers.serializer())
                     subclass(Screen.ListenTogetherLogs::class, Screen.ListenTogetherLogs.serializer())
                     subclass(Screen.History::class, Screen.History.serializer())
+                    subclass(Screen.Vibes::class, Screen.Vibes.serializer())
+                    subclass(Screen.VibeEdit::class, Screen.VibeEdit.serializer())
                     subclass(Screen.AndroidAuto::class, Screen.AndroidAuto.serializer())
                     subclass(Screen.Storage::class, Screen.Storage.serializer())
                     subclass(Screen.BackupRestore::class, Screen.BackupRestore.serializer())
@@ -87,6 +89,7 @@ internal val navigationSavedStateConfiguration =
                     subclass(Screen.Devtools::class, Screen.Devtools.serializer())
                     subclass(Screen.PlaybackBenchmark::class, Screen.PlaybackBenchmark.serializer())
                     subclass(Screen.AutoPlaylist::class, Screen.AutoPlaylist.serializer())
+                    subclass(Screen.PhoneLibrary::class, Screen.PhoneLibrary.serializer())
                 }
                 polymorphicDefaultSerializer(NavKey::class) { route ->
                     if (route is Screen) screenAsNavKeySerializer else null

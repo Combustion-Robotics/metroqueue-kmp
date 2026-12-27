@@ -391,8 +391,21 @@ interface CacheDao {
         toSongId: String,
     ): MixingTransitionEntity?
 
+    /** The pair's transition edited last, in whichever playlist. */
+    @Query("SELECT * FROM mixing_transition WHERE fromSongId = :fromSongId AND toSongId = :toSongId ORDER BY updatedAt DESC LIMIT 1")
+    suspend fun latestMixingTransition(
+        fromSongId: String,
+        toSongId: String,
+    ): MixingTransitionEntity?
+
     @Query("SELECT * FROM mixing_transition WHERE playlistId = :playlistId")
     fun mixingTransitions(playlistId: String): Flow<List<MixingTransitionEntity>>
+
+    @Query("SELECT * FROM mixing_transition")
+    fun allMixingTransitions(): Flow<List<MixingTransitionEntity>>
+
+    @Query("SELECT * FROM mixing_transition")
+    suspend fun storedMixingTransitions(): List<MixingTransitionEntity>
 
     @Upsert
     suspend fun upsert(transition: MixingTransitionEntity)

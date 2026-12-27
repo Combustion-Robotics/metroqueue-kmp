@@ -53,6 +53,7 @@ import com.metrolist.desktop.state.content.LibraryState
 import com.metrolist.desktop.state.content.PlaylistAlbumState
 import com.metrolist.desktop.state.playback.MixingAnalysis
 import com.metrolist.desktop.state.playback.PlayerState
+import com.metrolist.desktop.state.playback.playSmartReordered
 import com.metrolist.desktop.storage.DownloadManager
 import com.metrolist.desktop.storage.DownloadState
 import com.metrolist.desktop.ui.components.AddSongDialog
@@ -135,6 +136,7 @@ import com.metrolist.shared.ui.menu.contextMenuAnchor
 import com.metrolist.shared.ui.menu.cursorContextMenu
 import com.metrolist.shared.ui.menu.mixingMenuActions
 import com.metrolist.shared.ui.menu.rememberCursorContextMenuState
+import com.metrolist.shared.ui.menu.smartReorderMenuActions
 import com.metrolist.shared.ui.mixing.TransitionEditorTarget
 import com.metrolist.shared.ui.navigation.LocalNavigator
 import com.metrolist.shared.ui.navigation.Screen
@@ -779,6 +781,18 @@ fun PlaylistScreen(
                 onEdit = if (canEditMetadata) ::openDesktopEdit else null,
                 additionalActions =
                     mixingMenuActions(playlist.id) +
+                        smartReorderMenuActions(playlist.id) {
+                            withCompletePlaylistPlayback { all ->
+                                playSmartReordered(
+                                    playlist.id,
+                                    all.fromPlaylist(queuePlaylist),
+                                    onSave =
+                                        { order: List<SongItem> ->
+                                            PlaylistAlbumState.saveOrder(playlist.id, order)
+                                        }.takeIf { isLocal && isEditable },
+                                )
+                            }
+                        } +
                         if (!canEditMetadata) {
                             listOf(
                                 PlayerMenuAction(

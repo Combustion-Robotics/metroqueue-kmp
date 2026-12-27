@@ -30,6 +30,7 @@ import com.metrolist.shared.generated.resources.Res
 import com.metrolist.shared.generated.resources.action_download
 import com.metrolist.shared.generated.resources.action_like
 import com.metrolist.shared.generated.resources.add_to_playlist
+import com.metrolist.shared.generated.resources.clear_queue
 import com.metrolist.shared.generated.resources.clear_selection
 import com.metrolist.shared.generated.resources.done
 import com.metrolist.shared.generated.resources.more_options
@@ -43,6 +44,7 @@ import com.metrolist.shared.generated.resources.repeat_mode_one
 import com.metrolist.shared.generated.resources.select_all
 import com.metrolist.shared.generated.resources.shuffle
 import com.metrolist.shared.generated.resources.sleep_timer
+import com.metrolist.shared.generated.resources.smart_reorder
 import com.metrolist.shared.generated.resources.unlike
 import com.metrolist.shared.ui.components.BasicAlertDialog
 import com.metrolist.shared.ui.navigation.NavigationBackHandler
@@ -58,6 +60,8 @@ internal fun TvQueueMenu(
     track: QueueTrack?,
     selecting: Boolean,
     canControlPlayback: Boolean,
+    canSmartReorder: Boolean,
+    canClear: Boolean,
     canMove: Boolean,
     onMove: () -> Unit,
     onMultiSelect: () -> Unit,
@@ -139,6 +143,18 @@ internal fun TvQueueMenu(
                     }
                     if (canControlPlayback) {
                         TvQueueMenuAction(Res.string.shuffle, selected = state.isShuffleOn) { onEvent(QueueEvent.ToggleShuffle) }
+                        if (canSmartReorder) {
+                            TvQueueMenuAction(Res.string.smart_reorder) {
+                                onDismiss()
+                                onEvent(QueueEvent.SmartReorder)
+                            }
+                        }
+                        if (canClear) {
+                            TvQueueMenuAction(Res.string.clear_queue) {
+                                onDismiss()
+                                onEvent(QueueEvent.ClearQueue)
+                            }
+                        }
                         TvQueueMenuAction(
                             when (state.repeatMode) {
                                 1 -> Res.string.repeat_mode_one

@@ -8,8 +8,8 @@
 <resources xmlns:tools="http://schemas.android.com/tools">
     <!-- Bottom navigation -->
     <!-- Translators: Label for app name in the multiple app screens. -->
-    <string name="app_name" translatable="false">Metrolist</string>
-    <string name="app_name_debug" translatable="false">Metrolist Debug</string>
+    <string name="app_name" translatable="false">MetroQueue Next</string>
+    <string name="app_name_debug" translatable="false">MetroQueue Next Debug</string>
     <string name="account_menu_license" translatable="false">GPL-3.0 MetrolistGroup</string>
     <!-- Translators: Apple mobile platform name displayed in application information. -->
     <!-- Translators: Navigation label for home in the multiple app screens. -->
@@ -1351,6 +1351,10 @@
     <string name="lyrics_progressive_blur">Progressive lyrics blur</string>
     <!-- Translators: Supporting text beneath the progressive lyrics blur accessibility option. -->
     <string name="lyrics_progressive_blur_description">Gradually blur lines toward the edges while keeping the active line clear</string>
+    <!-- Translators: Toggle for colors behind the lyrics that move and pulse with the music. -->
+    <string name="lyrics_beat_effects">Beat effects</string>
+    <!-- Translators: Supporting text beneath the beat effects option in lyrics settings. Mix is the feature that blends songs together. -->
+    <string name="lyrics_beat_effects_description">Move colors behind the lyrics and pulse on the beat in songs Mix has analyzed</string>
     <!-- Translators: Label for plus lighter blend mode toggle in lyrics settings. -->
     <string name="lyrics_plus_lighter">Plus lighter</string>
     <!-- Translators: Supporting text beneath the plus lighter option in lyrics settings. -->
@@ -2071,6 +2075,16 @@
     <string name="device_connect_pair_same_account_message">%1$s uses the same account. Approve this device?</string>
     <string name="device_connect_pair_code_message">Confirm this code matches on %1$s, then approve on both devices.</string>
     <string name="device_connect_pair_code_accessibility">Pairing code: %1$s</string>
+    <!-- Translators: Shown on a signed-in device while it pairs with a TV that is signed out. %1$s is the name of the TV. -->
+    <string name="device_connect_pair_library_message">%1$s is a TV without an account. It will show your library, including private playlists, and keep a copy until you forget this device on the TV.</string>
+    <!-- Translators: Title of a page on a signed-out TV that shows the library of a paired device. %1$s is the name of that device. -->
+    <string name="device_connect_library_title">Library of %1$s</string>
+    <!-- Translators: Shown on a signed-out TV when a page of a paired device's library is not on the TV. %1$s is the name of that device. -->
+    <string name="device_connect_library_not_loaded">This is not on the TV yet. Open Metrolist on %1$s to load it.</string>
+    <!-- Translators: Name of the Android notification category for codes that pair another device or a web browser. -->
+    <string name="pairing_requests">Pairing requests</string>
+    <!-- Translators: Title of a notification. %1$s is the name of the device or web browser; %2$s is the pairing code. -->
+    <string name="pairing_notification_title">Pair with %1$s: %2$s</string>
     <string name="device_connect_waiting_peer">Waiting for the other device…</string>
     <string name="device_connect_forget">Forget</string>
     <string name="device_connect_forget_failed">Could not save that the device was forgotten. Reopen Metrolist and check that it is no longer paired.</string>
@@ -3164,6 +3178,10 @@
     <string name="add_to_queue_before_upcoming">Play added songs first</string>
     <!-- Translators: Supporting text beneath the "Play added songs first" option. "Add to queue" is the menu action with that name. -->
     <string name="add_to_queue_before_upcoming_desc">Add to queue puts songs before the rest of the album, playlist or radio</string>
+    <!-- Translators: Option in the queue settings. Added songs are the ones the user picked with "Add to queue" or "Play next". -->
+    <string name="new_radio_after_added_songs">New radio after added songs</string>
+    <!-- Translators: Supporting text beneath the "New radio after added songs" option. -->
+    <string name="new_radio_after_added_songs_desc">When your last added song starts, replace the radio or shuffled songs after it with a new radio based on that song</string>
     <!-- Translators: Option or section label for prevent duplicate tracks in queue in the settings. -->
     <string name="prevent_duplicate_tracks_in_queue">Prevent duplicate tracks in queue</string>
     <!-- Translators: Supporting text beneath the prevent duplicate tracks in queue option in the settings. -->
@@ -3211,6 +3229,28 @@
     <!-- Translators: Imperative action label for export playlist in the media item menus and playlist screen. -->
     <string name="export_playlist">Export playlist</string>
     <string name="sync_playlist">Sync playlist</string>
+    <!-- Translators: Imperative menu label and dialog title. Copies a playlist stored only in the app to YouTube Music. -->
+    <string name="upload_playlist">Upload to YouTube Music</string>
+    <!-- Translators: %1$s is the playlist name. -->
+    <string name="playlist_upload_description">Upload %1$s to your YouTube Music account and keep it synced from now on?</string>
+    <!-- Translators: Shown before uploading a playlist. %1$d is the number of audio files that exist only on this device. -->
+    <plurals name="playlist_upload_device_files">
+        <item quantity="one">%1$d song is a file on this device, which can't be uploaded. It moves to a separate local playlist.</item>
+        <item quantity="other">%1$d songs are files on this device, which can't be uploaded. They move to a separate local playlist.</item>
+    </plurals>
+    <string name="playlist_upload_only_device_files">Every song in this playlist is a file on this device, so there is nothing to upload.</string>
+    <!-- Translators: %1$s is the playlist name. -->
+    <string name="playlist_upload_finished">%1$s is now synced with YouTube Music.</string>
+    <!-- Translators: %1$d is the number of songs; %2$s is the name of the playlist they moved to. -->
+    <plurals name="playlist_upload_leftovers">
+        <item quantity="one">%1$d song couldn't be uploaded. It is now in the local playlist %2$s.</item>
+        <item quantity="other">%1$d songs couldn't be uploaded. They are now in the local playlist %2$s.</item>
+    </plurals>
+    <!-- Translators: Name of the local playlist for songs that couldn't be uploaded. %1$s is the original playlist name. -->
+    <string name="playlist_upload_leftovers_name">%1$s (not uploaded)</string>
+    <!-- Translators: %1$s is the playlist name. -->
+    <string name="playlist_upload_failed">Couldn't upload %1$s. The playlist on this device hasn't changed.</string>
+    <string name="playlist_upload_copy_left">An unfinished copy may still be in your YouTube Music library.</string>
     <!-- Translators: Imperative menu label and dialog title. Lets the owner of a playlist invite other people to edit it. -->
     <string name="collaborate">Collaborate</string>
     <string name="collaboration_description">Anyone who joins with your invite link can add and remove songs.</string>
@@ -3309,18 +3349,45 @@
     <string name="settings_mix_about_desc">Mix blends the end of a song into the start of the next one, like a DJ. It lines up the beats when it can match them. Otherwise it plays a short crossfade.</string>
     <!-- Translators: Heading in the Mix settings, above the text that says where the switch is. -->
     <string name="settings_mix_turn_on">Turn it on</string>
-    <string name="settings_mix_turn_on_desc">Open a playlist, select Mix at the top or in its menu, then play the playlist from that page. Each playlist has its own switch.</string>
+    <string name="settings_mix_turn_on_desc">Open a playlist, select Mix at the top or in its menu, then play the playlist from that page. Each playlist has its own switch. To blend everything else you play too, turn on Mix in every queue.</string>
+    <!-- Translators: Switch in the Mix settings that blends songs in any queue and not only in chosen playlists. "Mix" is the name of the feature that blends songs. -->
+    <string name="settings_mix_any_queue">Mix in every queue</string>
+    <!-- Translators: Description of the "Mix in every queue" switch. -->
+    <string name="settings_mix_any_queue_desc">Also blends songs in shuffled queues, radio, albums and songs you add yourself. Uses more battery and data.</string>
     <!-- Translators: Heading in the Mix settings, above the text that says how to open the transition editor. -->
     <string name="settings_mix_edit">Edit a transition</string>
     <!-- Translators: %1$s and %2$s are the labels of the button between two songs, "Auto" and "Custom". -->
     <string name="settings_mix_edit_desc">While Mix is on, the playlist has a button between songs. It says %1$s, or %2$s after you change it. Select it to open the transition editor.</string>
     <!-- Translators: Heading in the Mix settings, above the list of cases without a blend. -->
     <string name="settings_mix_skipped">When songs do not blend</string>
-    <string name="settings_mix_skipped_desc">Mix needs the playlist's own order, so it does nothing while you shuffle, sort another way or play search results. It also skips video playback, live streams, songs you add to the queue, recommended songs and Listen Together.</string>
+    <string name="settings_mix_skipped_desc">A playlist's own Mix needs the playlist's order, so it does nothing while you shuffle, sort another way or play search results, and it skips songs you add to the queue and recommended songs. Mix in every queue blends those too, but leaves out music videos, and songs of one album when gapless albums are on. Neither blends video playback, podcasts, live streams or Listen Together.</string>
     <!-- Translators: Switch and dialog title allowing Mix to download songs over mobile data. "Mix" is the name of the feature that blends a playlist's songs. -->
     <string name="automix_mobile_data">Use mobile data for Mix</string>
     <!-- Translators: Dialog message shown when allowing Mix to use mobile data. -->
     <string name="automix_mobile_data_confirm">Songs that are not cached will be downloaded a second time over mobile data.</string>
+    <!-- Translators: Button in the queue that removes every song except the current one. -->
+    <string name="clear_queue">Clear queue</string>
+    <!-- Translators: Heading in the queue above the songs the user added to play after the current one. -->
+    <string name="next_in_queue">Next in queue</string>
+    <!-- Translators: Heading in the queue above the songs that follow the ones the user added. %1$s is the name of the playlist, album or radio they come from. -->
+    <string name="next_from">Next from: %1$s</string>
+    <!-- Translators: Button in the queue that puts the coming songs in the order that blends best, by tempo and musical key. In a playlist's menu it plays the playlist in that order. -->
+    <string name="smart_reorder">Smart Reorder</string>
+    <!-- Translators: Message after Smart Reorder changed the order of the queue. -->
+    <string name="smart_reorder_done">Playing in the order that mixes best</string>
+    <!-- Translators: Message after Smart Reorder changed the queue without knowing the tempo and key of some songs. %1$d is the number of those songs. -->
+    <plurals name="smart_reorder_not_analyzed">
+        <item quantity="one">Reordered. %1$d song isn't analyzed yet, so it's at the end.</item>
+        <item quantity="other">Reordered. %1$d songs aren't analyzed yet, so they're at the end.</item>
+    </plurals>
+    <!-- Translators: Button on the message after Smart Reorder played a playlist in a new order. It stores that order in the playlist. -->
+    <string name="smart_reorder_save">Save this order</string>
+    <!-- Translators: Message when Smart Reorder found nothing to change. -->
+    <string name="smart_reorder_unchanged">These songs are already in the best order</string>
+    <!-- Translators: Message when Smart Reorder cannot work yet because the tempo and key of the songs are unknown. The app finds them in the background. -->
+    <string name="smart_reorder_analyzing">These songs are being analyzed, so the order didn't change. Try again in a few minutes.</string>
+    <!-- Translators: Like the message above, when the songs can only be analyzed over Wi-Fi. "Mix" is the name of the feature that blends songs. -->
+    <string name="smart_reorder_needs_wifi">These songs aren't analyzed yet, so the order didn't change. That needs Wi-Fi, or mobile data turned on in the Mix settings.</string>
     <!-- Translators: Name of the feature that blends a playlist's songs with DJ-style transitions; label of its switch in the playlist's header and menu. A music mix, not a mixture. -->
     <string name="mixing_enable">Mix</string>
     <!-- Translators: Spoken description of a song's tempo next to its number in a playlist with Mix on, e.g. "128 BPM" (beats per minute). -->
@@ -3457,6 +3524,14 @@
     <string name="mixing_no_match_here">No beat match here. Try another starting point</string>
     <!-- Translators: Explanation shown when two songs' tempos are too far apart to keep them on the same beat. -->
     <string name="mixing_not_beat_matchable">Beat matching not possible between these tracks</string>
+    <!-- Translators: Shown under the "Auto" choice of the transition editor: why the app blends two songs on the beat. -->
+    <string name="mixing_auto_tempos_match">The tempos match, so the songs blend on the beat</string>
+    <!-- Translators: Shown under the "Auto" choice of the transition editor. The songs' musical keys don't go together, so they overlap for less time. -->
+    <string name="mixing_auto_keys_clash">The tempos match but the keys clash, so the blend is short</string>
+    <!-- Translators: Shown under the "Auto" choice of the transition editor: why the app doesn't match the beats of two songs. -->
+    <string name="mixing_auto_tempos_apart">The tempos are too far apart, so this is a plain crossfade</string>
+    <!-- Translators: Shown under the "Auto" choice of the transition editor: a song has too few clear beats to match. -->
+    <string name="mixing_auto_no_beat">There aren\u0027t enough clear beats to match, so this is a plain crossfade</string>
     <!-- Translators: Shown in the transition editor while a song's tempo and waveform are still being analyzed. -->
     <string name="mixing_analyzing">Analyzing…</string>
     <string name="mixing_wait_wifi">Waiting for Wi-Fi</string>
@@ -3480,6 +3555,10 @@
     <string name="crossfade_gapless">Disable for gapless albums</string>
     <!-- Translators: Supporting text beneath the crossfade gapless option in the settings. -->
     <string name="crossfade_gapless_desc">Don\u0027t crossfade if the album is gapless</string>
+    <!-- Translators: Setting under Crossfade. Pressing Next blends the two songs for a moment instead of cutting. -->
+    <string name="crossfade_on_skip">Blend when skipping</string>
+    <!-- Translators: Supporting text beneath the "Blend when skipping" setting. -->
+    <string name="crossfade_on_skip_desc">Next fades into the song for one second if it has already loaded</string>
 
     <!-- Romanization Settings -->
     <!-- Translators: Option to show translations included with lyrics. -->
@@ -5908,6 +5987,9 @@
     <string name="device_connect_direct_address">IP address and port</string>
     <string name="device_connect_direct_hint">This device listens on port %1$d. Enter the other device’s LAN or VPN IP and its listening port as IPv4:port or [IPv6]:port. Compare the pairing code on both devices.</string>
     <string name="device_connect_direct_failed">Could not connect or complete pairing. Check the address, listening port, VPN access and pairing approval, then try again.</string>
+    <!-- Translators: Setting in Device Connect. Transitions are the custom blends between two songs in Mix. -->
+    <string name="device_connect_sync_data">Sync playlists and transitions</string>
+    <string name="device_connect_sync_data_summary">Keep playlists that are not on YouTube Music and your custom transitions the same on your paired devices. Changes and deletions apply on every device that has this turned on.</string>
     <string name="device_connect_default_device">Default playback device</string>
     <string name="device_connect_default_device_description">Start playback on this paired device when it is connected. Choose None to clear the default.</string>
     <string name="listen_together_suggestion_auto_approved">Song suggestion auto-approved</string>
@@ -6290,6 +6372,59 @@
     <string name="diagnostics_unavailable" translatable="false">unavailable</string>
     <string name="diagnostics_android" translatable="false">Android</string>
     <string name="linux_audio_legacy_fallback">Metrolist uses PipeWire for audio on Linux. PipeWire is unavailable, so playback is using the legacy audio output. PulseAudio users can keep listening or switch to PipeWire.</string>
+    <!-- Discord voice bot (desktop) -->
+    <!-- Translators: Heading of the settings page for a Discord bot that plays the app's music in voice channels. -->
+    <string name="discord_voice_bot_title">Discord voice bot</string>
+    <!-- Translators: Supporting text beneath the Discord voice bot page in the integration settings. -->
+    <string name="settings_discord_voice_bot_overview">Play your music in a Discord voice channel</string>
+    <!-- Translators: Switch that turns the Discord voice bot on. -->
+    <string name="discord_voice_bot_enable">Enable voice bot</string>
+    <string name="discord_voice_bot_summary">Your own Discord bot joins a voice channel and plays whatever plays in Metrolist, including Mix transitions and the equalizer. Your volume on this device does not change it.</string>
+    <!-- Translators: Label above the current connection state of the Discord voice bot. -->
+    <string name="discord_voice_bot_status">Status</string>
+    <string name="discord_voice_bot_status_off">Off</string>
+    <string name="discord_voice_bot_status_no_token">Add a bot token to connect</string>
+    <string name="discord_voice_bot_status_connecting">Connecting…</string>
+    <!-- Translators: %1$s is the name of the Discord bot. -->
+    <string name="discord_voice_bot_status_online">Online as %1$s</string>
+    <string name="discord_voice_bot_status_token_rejected">Discord rejected the bot token. Reset it in the developer portal and enter the new one.</string>
+    <string name="discord_voice_bot_status_voice_unavailable">Discord voice encryption is not available on this computer.</string>
+    <!-- Translators: Secret key that signs a bot in to Discord. -->
+    <string name="discord_voice_bot_token">Bot token</string>
+    <string name="discord_voice_bot_token_invalid">This is not a bot token. Copy it from the Bot page of your application.</string>
+    <!-- Translators: Action that opens the Discord page for adding the bot to a server. -->
+    <string name="discord_voice_bot_invite">Add bot to a server</string>
+    <string name="discord_voice_bot_invite_summary">Choose the server in your browser</string>
+    <!-- Translators: Heading above the Discord voice channels that the bot is in. -->
+    <string name="discord_voice_bot_channels">Voice channels</string>
+    <!-- Translators: Heading above the setup steps of the Discord voice bot. -->
+    <string name="discord_voice_bot_setup">Setup</string>
+    <string name="discord_voice_bot_setup_title">Create your bot</string>
+    <!-- Translators: Bot, Reset Token and /join are names in Discord. Use the names that Discord shows in your language, but keep /join. -->
+    <string name="discord_voice_bot_setup_steps">1. Create an application in the Discord developer portal.\n2. Open its Bot page, choose Reset Token and enter the token here.\n3. Add the bot to your server.\n4. Join a voice channel and send /join.</string>
+    <string name="discord_voice_bot_open_portal">Open Discord developer portal</string>
+    <!-- Translators: Keep the commands /join, /leave and /np unchanged. -->
+    <string name="discord_voice_bot_footer">Anyone in the server can use /join, /leave and /np. Only you control playback. The bot is silent while music plays on a cast device.</string>
+    <!-- Translators: Description of the /join command, shown in Discord. At most 100 characters. -->
+    <string name="discord_voice_bot_command_join">Join your voice channel and play what Metrolist is playing</string>
+    <!-- Translators: Description of the /leave command, shown in Discord. At most 100 characters. -->
+    <string name="discord_voice_bot_command_leave">Leave the voice channel</string>
+    <!-- Translators: Description of the /np command, shown in Discord. At most 100 characters. -->
+    <string name="discord_voice_bot_command_now_playing">Show the song that is playing</string>
+    <!-- Translators: Reply in Discord. %1$s is a voice channel. -->
+    <string name="discord_voice_bot_joined">Joined %1$s. I play whatever Metrolist is playing.</string>
+    <!-- Translators: Reply in Discord. %1$s is a voice channel. -->
+    <string name="discord_voice_bot_join_failed">Could not join %1$s. Check that I may connect and speak there.</string>
+    <!-- Translators: Reply in Discord. Keep /join unchanged. -->
+    <string name="discord_voice_bot_join_voice_first">Join a voice channel first, then use /join.</string>
+    <!-- Translators: Reply in Discord. -->
+    <string name="discord_voice_bot_left">Left the voice channel.</string>
+    <!-- Translators: Reply in Discord. -->
+    <string name="discord_voice_bot_not_in_channel">I am not in a voice channel here.</string>
+    <!-- Translators: Reply in Discord. -->
+    <string name="discord_voice_bot_nothing_playing">Nothing is playing in Metrolist.</string>
+    <!-- Translators: Reply in Discord. %1$s is a list of artists. -->
+    <string name="discord_voice_bot_paused">%1$s (paused)</string>
     <!-- Remote API (HTTP endpoints for scripts, with an optional MCP adapter for AI assistants) -->
     <string name="remote_api_title">Remote API</string>
     <string name="settings_remote_api_overview">Let scripts and AI assistants manage playlists and playback</string>
@@ -6324,4 +6459,122 @@
     <string name="remote_api_revoke">Revoke</string>
     <!-- Translators: %1$s is the name of a client. -->
     <string name="remote_api_revoke_message">%1$s is disconnected and can no longer connect. This cannot be undone.</string>
+    <!-- Vibe mode -->
+    <!-- Translators: Screen and navigation title. A vibe is an animated pixel-art scene shown full screen while music plays. -->
+    <string name="vibes">Vibes</string>
+    <!-- Translators: Player menu action that opens the list of vibes. -->
+    <string name="vibe_mode">Vibe mode</string>
+    <string name="vibe_mode_desc">A cozy full-screen scene for your music</string>
+    <string name="appearance_show_vibes_tab">Show Vibes tab</string>
+    <string name="vibe_create">Create vibe</string>
+    <string name="vibe_edit">Edit vibe</string>
+    <!-- Translators: Content description of the edit button under a vibe. %1$s is the name of the vibe. -->
+    <string name="vibe_edit_named">Edit %1$s</string>
+    <!-- Translators: %1$s is the name of the vibe that is about to be deleted. -->
+    <string name="vibe_delete_confirm">Delete “%1$s”?</string>
+    <!-- Translators: Label of the text field with the name of the vibe. -->
+    <string name="vibe_name">Name</string>
+    <!-- Translators: Section title in the vibe editor for the time of day. -->
+    <string name="vibe_sky">Sky</string>
+    <!-- Translators: Section title in the vibe editor for the landscape. -->
+    <string name="vibe_scene">Scene</string>
+    <!-- Translators: Section title in the vibe editor for what is drawn in front of the landscape. -->
+    <string name="vibe_foreground">Foreground</string>
+    <!-- Translators: Section title in the vibe editor for moving details such as rain or fireflies. -->
+    <string name="vibe_effects">Effects</string>
+    <string name="vibe_snowy">Snowy landscape</string>
+    <!-- Translators: Button in the vibe editor that rearranges the trees, houses and hills at random. -->
+    <string name="vibe_shuffle_scene">Shuffle scene</string>
+    <!-- Translators: Section title in the vibe editor for the music that the vibe starts. -->
+    <string name="vibe_music">Music</string>
+    <string name="vibe_endless_radio">Endless radio</string>
+    <string name="vibe_playlist">Playlist</string>
+    <!-- Translators: Label of the text field with the search that the radio starts from. -->
+    <string name="vibe_radio_seed">Radio from a search</string>
+    <!-- Translators: Label of the text field that searches the library and YouTube Music for a playlist. -->
+    <string name="vibe_search_playlists">Search playlists</string>
+    <!-- Translators: Time of day in a vibe. -->
+    <string name="vibe_sky_dusk">Dusk</string>
+    <!-- Translators: Time of day in a vibe. -->
+    <string name="vibe_sky_sunset">Sunset</string>
+    <!-- Translators: Time of day in a vibe. -->
+    <string name="vibe_sky_day">Day</string>
+    <!-- Translators: Time of day in a vibe. -->
+    <string name="vibe_sky_night">Night</string>
+    <!-- Translators: Night sky lit by neon signs in a vibe. -->
+    <string name="vibe_sky_neon_night">Neon night</string>
+    <!-- Translators: Landscape in a vibe. -->
+    <string name="vibe_layout_forest">Forest</string>
+    <!-- Translators: Landscape in a vibe. -->
+    <string name="vibe_layout_lake">Lake</string>
+    <!-- Translators: Landscape in a vibe. -->
+    <string name="vibe_layout_city">City</string>
+    <!-- Translators: Landscape with blossoming cherry trees in a vibe. -->
+    <string name="vibe_layout_blossoms">Blossoms</string>
+    <!-- Translators: Landscape in a vibe. -->
+    <string name="vibe_layout_hills">Hills</string>
+    <!-- Translators: Train tracks in front of the landscape of a vibe. -->
+    <string name="vibe_foreground_rails">Railway</string>
+    <!-- Translators: Water edge in front of the landscape of a vibe. -->
+    <string name="vibe_foreground_shore">Shore</string>
+    <!-- Translators: Roofs in front of the landscape of a vibe. -->
+    <string name="vibe_foreground_rooftops">Rooftops</string>
+    <!-- Translators: Window of a room through which the landscape of a vibe is seen. -->
+    <string name="vibe_foreground_window">Window</string>
+    <!-- Translators: Falling snow in a vibe. -->
+    <string name="vibe_effect_snow">Snow</string>
+    <!-- Translators: Falling flower petals in a vibe. -->
+    <string name="vibe_effect_petals">Petals</string>
+    <!-- Translators: Falling rain in a vibe. -->
+    <string name="vibe_effect_rain">Rain</string>
+    <string name="vibe_effect_fireflies">Fireflies</string>
+    <!-- Translators: Stars in the sky of a vibe. -->
+    <string name="vibe_effect_stars">Stars</string>
+    <string name="vibe_effect_shooting_stars">Shooting stars</string>
+    <string name="vibe_effect_clouds">Clouds</string>
+    <string name="vibe_effect_lightning">Lightning</string>
+    <string name="vibe_start_question">What should play?</string>
+    <!-- Translators: Button that opens the vibe and starts the music that belongs to it. -->
+    <string name="vibe_play_music">Play the vibe's music</string>
+    <!-- Translators: Button that opens the vibe without changing the music. -->
+    <string name="vibe_keep_playing">Keep what's playing</string>
+    <string name="vibe_music_unavailable">This vibe's music isn't available</string>
+    <!-- Translators: Name of a built-in vibe. -->
+    <string name="vibe_winter_dusk">Winter dusk</string>
+    <!-- Translators: Name of a built-in vibe. -->
+    <string name="vibe_rainy_city">Rainy city night</string>
+    <!-- Translators: Name of a built-in vibe. -->
+    <string name="vibe_starry_lake">Starry lake</string>
+    <!-- Translators: Name of a built-in vibe. -->
+    <string name="vibe_spring_blossoms">Spring blossoms</string>
+    <!-- Browser remote: a web page, served by the app, that controls playback from a browser on another device -->
+    <string name="browser_remote">Browser remote</string>
+    <string name="browser_remote_summary">Control playback and the queue from a web browser on the same network. A new browser needs a code that this app shows.</string>
+    <!-- Translators: "Allow other devices" is the title of another switch on the same page (remote_api_allow_network). -->
+    <string name="browser_remote_this_device_summary">Control playback and the queue from a web browser. Turn on "Allow other devices" to use it from another device.</string>
+    <string name="browser_remote_address">Browser remote address</string>
+    <string name="browser_remote_pair_message">Enter this code in the browser. If you did not open the browser remote, choose Cancel.</string>
+    <string name="browser_remote_pair">Pair this browser</string>
+    <string name="browser_remote_enter_code">Enter the code shown in the app.</string>
+    <string name="browser_remote_new_code">New code</string>
+    <string name="browser_remote_wrong_code">That code is not right.</string>
+    <string name="browser_remote_code_expired">The code is no longer valid. Request a new one.</string>
+    <string name="browser_remote_too_many_tries">Too many tries. Wait a few minutes, then request a new code.</string>
+    <string name="browser_remote_too_many_clients">The app has too many clients. Revoke one in the remote API settings.</string>
+    <string name="browser_remote_unreachable">Cannot reach the app. Check that it is open and on the same network.</string>
+    <string name="browser_remote_failed">That did not work. Try again.</string>
+    <string name="browser_remote_nothing_playing">Nothing is playing</string>
+    <string name="browser_remote_nothing_playing_hint">Search for a song or start one in the app</string>
+    <string name="browser_remote_seek">Playback position</string>
+    <string name="browser_remote_queue_empty">The queue is empty</string>
+    <string name="browser_remote_clear_queue">Clear queue</string>
+    <string name="browser_remote_clear_queue_message">This removes every song except the current one.</string>
+    <!-- Translators: heading above the songs that the user added to the queue by hand. -->
+    <string name="browser_remote_next_in_queue">Next in queue</string>
+    <!-- Translators: heading above the coming songs of the playlist or album %1$s. -->
+    <string name="browser_remote_next_from">Next from %1$s</string>
+    <string name="browser_remote_search_hint">Find a song to play or add to the queue</string>
+    <string name="browser_remote_searching">Searching…</string>
+    <string name="browser_remote_search_failed">The search failed. Try again.</string>
+    <string name="browser_remote_added">Added to queue</string>
 </resources>

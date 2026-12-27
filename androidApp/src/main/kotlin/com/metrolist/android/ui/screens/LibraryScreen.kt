@@ -69,6 +69,7 @@ import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewModelScope
 import com.metrolist.android.LocalMiniPlayerBottomInset
+import com.metrolist.android.deviceconnect.PhoneLibraries
 import com.metrolist.android.extensions.isInternetConnected
 import com.metrolist.android.listentogether.AndroidListenTogetherManager
 import com.metrolist.android.playback.LocalPlayerConnection
@@ -99,6 +100,8 @@ import com.metrolist.shared.generated.resources.cancel
 import com.metrolist.shared.generated.resources.create_playlist
 import com.metrolist.shared.generated.resources.delete
 import com.metrolist.shared.generated.resources.delete_playlist_question
+import com.metrolist.shared.generated.resources.device_connect_library_title
+import com.metrolist.shared.generated.resources.device_connect_title
 import com.metrolist.shared.generated.resources.edit_playlist_cover
 import com.metrolist.shared.generated.resources.error_occurred
 import com.metrolist.shared.generated.resources.hide_from_library
@@ -173,6 +176,8 @@ import org.koin.androidx.compose.koinViewModel
 import org.koin.compose.koinInject
 import java.io.File
 
+private const val PHONE_LIBRARY_PREFIX = "phone:"
+
 @OptIn(
     ExperimentalMaterial3Api::class,
     ExperimentalMaterial3ExpressiveApi::class,
@@ -184,6 +189,7 @@ fun LibraryScreen(
     onNavigateToArtist: (String) -> Unit = {},
     onNavigateToPodcast: (String) -> Unit = {},
     onNavigateToAutoPlaylist: ((String) -> Unit)? = null,
+    onNavigateToPhoneLibrary: (String) -> Unit = {},
     onNavigateToPlaylistImport: () -> Unit = {},
     floatingActionsBottomInset: State<Dp>,
     scrollToTopEvents: Flow<Long> = emptyFlow(),
@@ -311,7 +317,19 @@ fun LibraryScreen(
     val topPadding = tabContentTopPadding()
     val hasNewUploads by UploadNotificationState.hasNewUploads.collectAsStateWithLifecycle()
     val moreOptionsLabel = stringResource(Res.string.more_options)
-    val autoPlaylists = libraryAutoPlaylists(hasNewUploads)
+    val phoneLibraries: PhoneLibraries = koinInject()
+    val phones by phoneLibraries.phones.collectAsStateWithLifecycle()
+    val phoneLibrarySubtitle = stringResource(Res.string.device_connect_title)
+    val phonePlaylists =
+        phones.map { phone ->
+            LibraryAutoPlaylist(
+                type = PHONE_LIBRARY_PREFIX + phone.deviceId,
+                title = stringResource(Res.string.device_connect_library_title, phone.deviceName.ifBlank { phone.deviceId }),
+                subtitle = phoneLibrarySubtitle,
+                icon = MetrolistIcons.Outlined.Devices,
+            )
+        }
+    val autoPlaylists = phonePlaylists + libraryAutoPlaylists(hasNewUploads)
 
     suspend fun loadSongs(item: YTItem): List<SongItem> {
         if (item is PlaylistItem && item.isLocal) {
@@ -558,7 +576,11 @@ fun LibraryScreen(
                     isPlaying = isPlaying,
                     onAutoPlaylistClick = {
                         if (it == "uploaded") UploadNotificationState.markSeen()
-                        onNavigateToAutoPlaylist?.invoke(it)
+                        if (it.startsWith(PHONE_LIBRARY_PREFIX)) {
+                            onNavigateToPhoneLibrary(it.removePrefix(PHONE_LIBRARY_PREFIX))
+                        } else {
+                            onNavigateToAutoPlaylist?.invoke(it)
+                        }
                     },
                     searchQuery = searchQuery,
                     isSearchOpen = isSearchOpen,
@@ -572,15 +594,19 @@ fun LibraryScreen(
                     onLoadMoreContentMatches = viewModel.shared::loadMoreContentMatches,
                     onSearchDescendingChange = viewModel.shared::setSearchDescending,
                     itemContainer = { hiddenItem, item, isGridView, onClick, itemContent ->
+                        // A phone's library opens a page of its own. None of the playlist actions apply to it.
+                        val openMenu =
+                            { menuItem = hiddenItem to item }
+                                .takeUnless { item == null && hiddenItem.id.startsWith(PHONE_LIBRARY_PREFIX) }
                         val content: @Composable () -> Unit = {
                             LibraryItemContainer(
                                 isGridView = isGridView,
-                                onMenuClick = { menuItem = hiddenItem to item },
+                                onMenuClick = openMenu,
                                 modifier =
                                     Modifier.combinedClickable(
                                         onClick = onClick,
-                                        onLongClickLabel = moreOptionsLabel,
-                                        onLongClick = { menuItem = hiddenItem to item },
+                                        onLongClickLabel = moreOptionsLabel.takeIf { openMenu != null },
+                                        onLongClick = openMenu,
                                     ),
                                 content = itemContent,
                             )

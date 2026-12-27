@@ -1370,6 +1370,8 @@ class PlayerViewModel(
 
     fun removeQueueEntries(entryKeys: Set<Long>) = playerConnection.removeQueueEntries(entryKeys)
 
+    fun clearQueue(): QueueRemoval? = playerConnection.clearQueue()
+
     fun pendingQueueRemovals(): List<QueueRemoval> = playerConnection.pendingQueueRemovals()
 
     fun discardQueueUndo(removals: List<QueueRemoval>) {
@@ -1386,6 +1388,8 @@ class PlayerViewModel(
     ): Boolean = playerConnection.moveQueueEntry(fromEntryKey, toEntryKey)
 
     fun reorderQueueEntries(entryKeys: List<Long>): Boolean = playerConnection.reorderQueueEntries(entryKeys)
+
+    fun requestMixingAnalysis(songs: List<SongItem>) = playerConnection.requestMixingAnalysis(songs)
 
     fun playNextQueueEntry(entryKey: Long) {
         playerConnection.playNextQueueEntry(entryKey)

@@ -11,6 +11,8 @@ import com.metrolist.shared.db.entities.PlaylistSongMap
 import com.metrolist.shared.db.entities.SongEntity
 import com.metrolist.shared.db.getDatabaseBuilder
 import com.metrolist.shared.model.SongItem
+import com.metrolist.shared.playback.ANY_QUEUE_MIX
+import com.metrolist.shared.playback.toSpec
 import com.metrolist.shared.settings.PortableSetting
 import com.metrolist.shared.settings.PortableSettings
 import com.metrolist.shared.settings.SettingType
@@ -786,6 +788,65 @@ class ForeignLibraryImportTest {
                 "CREATE TABLE `event` (`id` INTEGER PRIMARY KEY AUTOINCREMENT NOT NULL, `songId` TEXT NOT NULL, `timestamp` INTEGER NOT NULL, `playTime` INTEGER NOT NULL, FOREIGN KEY(`songId`) REFERENCES `song`(`id`) ON UPDATE NO ACTION ON DELETE CASCADE )",
             )
     }
+
+    @Test
+    fun metroQueueTransitionsMergeAroundNewerEdits() =
+        runBlocking {
+            val source =
+                sourceDatabase(
+                    "metroqueue.db",
+                    INNERTUNE_DDL + "INSERT INTO song VALUES ('aaaaaaaaaaa','Song',200,NULL,NULL,NULL,1,0,NULL)",
+                )
+            // As MetroQueue 1.6 writes them: defaults are left out.
+            val transitions =
+                """
+                {"transitions":[
+                {"fromId":"aaaaaaaaaaa","toId":"bbbbbbbbbbb","style":"CUT","outgoingEndMs":90000,"incomingStartMs":12000,"updatedAt":5},
+                {"fromId":"aaaaaaaaaaa","toId":"ccccccccccc","durationMs":4000,"tempoMatch":false,"updatedAt":5,
+                "curves":{"outgoing":{"volume":[{"t":0.25,"v":1.0},{"t":0.5,"v":0.5},{"t":1.0,"v":0.0}]},
+                "incoming":{"filter":[{"t":0.0,"v":0.0},{"t":0.5,"v":0.5},{"t":1.0,"v":1.0}]}}},
+                {"fromId":"bbbbbbbbbbb","toId":"aaaaaaaaaaa","updatedAt":5}]}
+                """.trimIndent()
+            val archive = ByteArrayOutputStream()
+            ZipOutputStream(archive).use { zip ->
+                zip.putNextEntry(ZipEntry(METROQUEUE_TRANSITIONS_ENTRY))
+                zip.write(transitions.encodeToByteArray())
+                zip.putNextEntry(ZipEntry(BACKUP_DATABASE_ENTRY))
+                zip.write(source.readBytes())
+            }
+            withDestination { database ->
+                val dao = database.dao()
+
+                suspend fun merge() =
+                    database.importForeignBackup(archive.toByteArray().inputStream(), directory.resolve("staging"), JdbcSQLiteDriver())
+
+                merge()
+                val cut = assertNotNull(dao.mixingTransition(ANY_QUEUE_MIX, "aaaaaaaaaaa", "bbbbbbbbbbb"))
+                assertEquals(90_000, cut.outgoingStartMs)
+                assertEquals(12_000, cut.incomingStartMs)
+                val drawn = assertNotNull(dao.mixingTransition(ANY_QUEUE_MIX, "aaaaaaaaaaa", "ccccccccccc"))
+                assertEquals(196_000, drawn.outgoingStartMs)
+                assertFalse(drawn.beatMatch)
+                val curves = assertNotNull(drawn.toSpec().customCurves)
+                assertEquals(
+                    listOf(0.0 to 1.0, 0.25 to 1.0, 0.5 to 0.5, 1.0 to 0.0),
+                    curves.volume?.outgoing?.map { it.u to it.value },
+                )
+                assertEquals(
+                    0.5,
+                    curves.filter
+                        ?.incoming
+                        ?.last()
+                        ?.value,
+                )
+                // Its end is unknown without the outgoing song.
+                assertNull(dao.mixingTransition(ANY_QUEUE_MIX, "bbbbbbbbbbb", "aaaaaaaaaaa"))
+
+                dao.upsert(cut.copy(outgoingStartMs = 80_000, updatedAt = 6))
+                merge()
+                assertEquals(80_000, dao.mixingTransition(ANY_QUEUE_MIX, "aaaaaaaaaaa", "bbbbbbbbbbb")?.outgoingStartMs)
+            }
+        }
 
     @Test
     fun repeatedPlaylistOccurrencesSurviveFirstImportAndReimport() =

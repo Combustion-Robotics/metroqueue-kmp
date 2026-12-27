@@ -31,6 +31,18 @@ import kotlin.concurrent.Volatile
 // Whole-song analysis holds the decoded audio in memory. Skip longer or unknown-length songs.
 private const val MAX_ANALYZED_SECONDS = 10 * 60L
 
+// Requested songs ask YouTube for streams next to playback, and it refuses anyone who asks for too many: about 300 an hour as a guest.
+private const val REQUEST_PAUSE_MS = 2_000L
+private const val FAST_REQUESTS = 150
+private const val LONG_REQUEST_PAUSE_MS = 15_000L
+
+// After this many failures in a row YouTube is probably refusing, and more would prolong that.
+private const val MAX_REQUEST_FAILURES = 3
+private const val BLOCKED_REQUEST_PAUSE_MS = 30 * 60_000L
+
+// An analysis reads the whole song, about 4 MB each.
+private const val MAX_REQUESTED_SONGS = 50
+
 /** Long enough to fade in and out, analyzed or not. */
 internal val SongItem.canMix get() = (duration ?: 0L) >= 3L
 
@@ -46,15 +58,16 @@ class UnsupportedMixSongException : Exception()
 
 /**
  * One analysis at a time: the playing song, the next one and an edited pair. While [analyzeAhead] allows it, the rest of the
- * playlist follows in order.
+ * playlist follows in order. Songs from [request] come in between, one at a time with a pause, and may be downloaded.
  */
 class MixingAnalysisQueue(
-    scope: CoroutineScope,
+    private val scope: CoroutineScope,
     private val isAnalyzed: suspend (String) -> Boolean,
     private val analyze: suspend (
         song: SongItem,
         urgent: Boolean,
         full: Boolean,
+        download: Boolean,
         isWanted: () -> Boolean,
         publish: suspend (SongAnalysisEntity) -> Unit,
     ) -> SongAnalysisEntity?,
@@ -109,6 +122,10 @@ class MixingAnalysisQueue(
     private var priority = emptyList<String>()
     private var focused = emptyList<String>()
     private var ahead = false
+    private val requested = linkedSetOf<String>()
+    private var requestsPaused = false
+    private var requestCount = 0
+    private var requestFailures = 0
 
     init {
         scope.launch {
@@ -118,7 +135,7 @@ class MixingAnalysisQueue(
             localSources.collect { ids -> requests.send { ids.forEach { pending[it]?.retry() } } }
         }
         scope.launch {
-            snapshotFlow { Settings.shared.mixedPlaylistsJson }.collect { requests.send { prune() } }
+            snapshotFlow { Settings.shared.mixedPlaylistsJson to Settings.shared.mixAnyQueue }.collect { requests.send { prune() } }
         }
         scope.launch {
             upNext.map { it.take(2) }.distinctUntilChanged().collect { ids ->
@@ -143,6 +160,7 @@ class MixingAnalysisQueue(
             if (entry.playlists.isEmpty()) onAbandoned(entry.song)
             entry.playlists.isEmpty()
         }
+        requested.retainAll(pending.keys)
     }
 
     private fun urgent() = (priority + focused).firstNotNullOfOrNull { id -> pending[id]?.takeIf { it.runnable && !it.partial } }
@@ -150,9 +168,28 @@ class MixingAnalysisQueue(
     // A Custom blend can start anywhere, so an edited pair needs the beats of the whole song and not only of its ends.
     private fun edited() = focused.firstNotNullOfOrNull { id -> pending[id]?.takeIf { it.runnable && it.partial } }
 
+    private fun nextRequested() = if (requestsPaused) null else requested.firstNotNullOfOrNull { id -> pending[id]?.takeIf { it.runnable } }
+
+    private fun pauseRequests(failed: Boolean) {
+        requestCount++
+        requestFailures = if (failed) requestFailures + 1 else 0
+        requestsPaused = true
+        val pause =
+            when {
+                requestFailures >= MAX_REQUEST_FAILURES -> BLOCKED_REQUEST_PAUSE_MS
+                requestCount >= FAST_REQUESTS -> LONG_REQUEST_PAUSE_MS
+                else -> REQUEST_PAUSE_MS
+            }
+        scope.launch {
+            delay(pause)
+            requests.send { requestsPaused = false }
+        }
+    }
+
     // Finish the pair first, while its decoded audio is still cached.
     private fun nextAhead() =
-        priority.firstNotNullOfOrNull { id -> pending[id]?.takeIf { it.runnable } } ?: pending.values.firstOrNull { it.runnable }
+        priority.firstNotNullOfOrNull { id -> pending[id]?.takeIf { it.runnable } }
+            ?: pending.values.firstOrNull { it.runnable && it.song.id !in requested }
 
     private val worker =
         scope.launch {
@@ -160,7 +197,8 @@ class MixingAnalysisQueue(
                 while (true) (requests.tryReceive().getOrNull() ?: break).invoke()
                 val quick = urgent()
                 val first = quick ?: edited()
-                val entry = first ?: if (ahead) nextAhead() else null
+                val asked = if (first == null) nextRequested() else null
+                val entry = first ?: asked ?: if (ahead) nextAhead() else null
                 if (entry == null) {
                     requests.receive().invoke()
                     continue
@@ -171,16 +209,21 @@ class MixingAnalysisQueue(
                     continue
                 }
                 val generation = entry.retryGeneration
-                val task = async { runAnalysis(entry, urgent = first != null, full = quick == null) }
+                val task =
+                    async { runAnalysis(entry, urgent = first != null, full = quick == null, download = first != null || asked != null) }
                 while (!task.isCompleted) {
                     select<Unit> {
                         task.onJoin {}
                         requests.onReceive { it() }
                     }
-                    if (pending[id] !== entry || (urgent() ?: edited()) !== first || (first == null && !ahead)) task.cancelAndJoin()
+                    if (pending[id] !== entry || (urgent() ?: edited()) !== first ||
+                        (entry !== first && asked == null && !ahead)
+                    ) {
+                        task.cancelAndJoin()
+                    }
                 }
                 if (pending[id] !== entry) continue
-                if (task.isCancelled && ((urgent() ?: edited()) !== first || (first == null && !ahead))) continue
+                if (task.isCancelled && ((urgent() ?: edited()) !== first || (entry !== first && asked == null && !ahead))) continue
                 val outcome = if (task.isCancelled) Outcome.FAILED else task.await()
                 when (outcome) {
                     Outcome.DONE -> {
@@ -202,7 +245,8 @@ class MixingAnalysisQueue(
                     }
 
                     Outcome.FAILED, Outcome.UNSUPPORTED -> {
-                        if (outcome == Outcome.FAILED && ++entry.failures < 3) {
+                        // A requested song gets one try, so a refusal by YouTube shows after a few songs.
+                        if (asked == null && outcome == Outcome.FAILED && ++entry.failures < 3) {
                             entry.backingOff = true
                             launch {
                                 delay(if (entry.failures == 1) 2_000L else 8_000L)
@@ -220,7 +264,11 @@ class MixingAnalysisQueue(
                         onFailed(entry.song)
                     }
                 }
-                if (outcome != Outcome.PARTIAL) pending.remove(id)
+                if (outcome != Outcome.PARTIAL) {
+                    pending.remove(id)
+                    requested -= id
+                    if (asked != null) pauseRequests(failed = outcome == Outcome.FAILED)
+                }
                 entry.complete()
                 entry.waiters.clear()
             }
@@ -230,12 +278,13 @@ class MixingAnalysisQueue(
         entry: Entry,
         urgent: Boolean,
         full: Boolean,
+        download: Boolean,
     ): Outcome {
         val song = entry.song
         try {
             if (isAnalyzed(song.id)) return Outcome.DONE
             val analysis =
-                analyze(song, urgent, full, { entry.playlists.any(isWanted) }) { pulse ->
+                analyze(song, urgent, full, download, { entry.playlists.any(isWanted) }) { pulse ->
                     store(pulse)
                     // Let playback render as soon as both grids exist, even if key detection is still running.
                     requests.send { entry.complete() }
@@ -271,6 +320,18 @@ class MixingAnalysisQueue(
         songs: List<SongItem>,
     ) {
         requests.trySend { add(playlistId, songs) }
+    }
+
+    /** Analyzes the first [MAX_REQUESTED_SONGS] of [songs] even when nothing is about to play them, downloading the ones without local audio. */
+    fun request(
+        playlistId: String,
+        songs: List<SongItem>,
+    ) {
+        requests.trySend {
+            val next = songs.take(MAX_REQUESTED_SONGS)
+            add(playlistId, next)
+            next.forEach { if (it.id in pending) requested += it.id }
+        }
     }
 
     /** Analyzes the pair open in the transition editor first, and to the end unless [unfocus] is called. */

@@ -67,6 +67,7 @@ import com.metrolist.shared.discord.DiscordErrorInfo
 import com.metrolist.shared.discord.DiscordPlaybackUpdate
 import com.metrolist.shared.discord.DiscordRpcManager
 import com.metrolist.shared.discord.DiscordUser
+import com.metrolist.shared.discord.DiscordVoiceBotState
 import com.metrolist.shared.discord.discordPlaybackTimestamps
 import com.metrolist.shared.discord.resolveDiscordButtonLabel
 import com.metrolist.shared.discord.setDiscordSettingsVisible
@@ -104,6 +105,8 @@ data class SharedIntegrationsHost(
     val currentPositionMs: () -> Long = { playback?.positionMs ?: 0L },
     val onStartDiscordLogin: (DiscordAuthSession) -> Unit,
     val onDiscordSettingsChanged: () -> Unit = {},
+    /** Null on platforms without the voice bot. */
+    val discordVoiceBot: StateFlow<DiscordVoiceBotState>? = null,
     val deviceConnect: DeviceConnectSettingsHost? = null,
     val listenTogetherManager: ListenTogetherManager? = null,
     val onOpenListenTogether: (() -> Unit)? = null,
@@ -701,6 +704,7 @@ private fun buildIntegrationsRegistry(
         }
     }
 
+    host.discordVoiceBot?.let { builder.discordVoiceBotPage(it, host.onOpenUrl) }
     host.deviceConnect?.let { builder.deviceConnectPage(it) }
     if (remoteApiSupported) {
         builder.remoteApiPage(host.onCopyText, host.onCopySensitiveText, host.onRequestLocalNetworkAccess, host.onMessage)
@@ -753,6 +757,7 @@ private fun buildIntegrationsRegistry(
         stringResource(Res.string.integrations),
         *listOfNotNull(
             SettingsPageId.DISCORD,
+            SettingsPageId.DISCORD_VOICE_BOT.takeIf { host.discordVoiceBot != null },
             SettingsPageId.SCROBBLING,
             SettingsPageId.DEVICE_CONNECT.takeIf { host.deviceConnect != null },
             SettingsPageId.REMOTE_API.takeIf { remoteApiSupported },

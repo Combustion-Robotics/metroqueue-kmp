@@ -93,6 +93,7 @@ import com.metrolist.desktop.crash.DesktopCrashRecovery
 import com.metrolist.desktop.crash.WaylandFailure
 import com.metrolist.desktop.deviceconnect.DesktopDeviceConnect
 import com.metrolist.desktop.di.composeStateModule
+import com.metrolist.desktop.discordbot.DiscordVoiceBot
 import com.metrolist.desktop.history.HistoryRepository
 import com.metrolist.desktop.input.DesktopShortcutLayer
 import com.metrolist.desktop.input.initializeLinuxX11Threading
@@ -123,6 +124,7 @@ import com.metrolist.desktop.ui.components.MiniplayerWindow
 import com.metrolist.desktop.ui.components.ShortcutsOverlay
 import com.metrolist.desktop.ui.components.TokenLoginDialog
 import com.metrolist.desktop.ui.components.UpdateArtworkTheme
+import com.metrolist.desktop.ui.components.VibeOverlay
 import com.metrolist.desktop.ui.components.VideoFullscreenOverlay
 import com.metrolist.desktop.ui.layouts.ExpressLayout
 import com.metrolist.desktop.ui.layouts.FocusedLayout
@@ -252,6 +254,7 @@ import com.metrolist.shared.ui.components.LocalVisualWorkActive
 import com.metrolist.shared.ui.components.PlaylistCollaborationDialogs
 import com.metrolist.shared.ui.components.PlaylistSaveFeedback
 import com.metrolist.shared.ui.components.PlaylistSnackbarHost
+import com.metrolist.shared.ui.components.PlaylistUploadDialog
 import com.metrolist.shared.ui.components.PopupVisibility
 import com.metrolist.shared.ui.navigation.LocalNavigationContainerState
 import com.metrolist.shared.ui.navigation.LocalNavigator
@@ -266,6 +269,7 @@ import com.metrolist.shared.ui.utils.LocalMouseScrollFactors
 import com.metrolist.shared.ui.utils.desktopMouseScrollFactors
 import com.metrolist.shared.ui.utils.softwareRendering
 import com.metrolist.shared.ui.utils.verticalScrollWithDrag
+import com.metrolist.shared.ui.vibe.VibePlayerState
 import com.metrolist.shared.utils.OsUtil
 import com.metrolist.shared.utils.PortableMode
 import com.metrolist.shared.utils.XdgUtils
@@ -668,7 +672,9 @@ private fun DesktopWindowScope.AppContent(
                                         RoundedCornerShape(windowCornerRadius),
                                     ),
                         ) {
-                            DesktopContentVisibility(obscured = playerObscuresContent || settingsObscuresContent) {
+                            DesktopContentVisibility(
+                                obscured = playerObscuresContent || settingsObscuresContent || VibePlayerState.playing != null,
+                            ) {
                                 key(UiState.appRefreshKey) {
                                     when (Settings.shared.appLayout) {
                                         AppLayout.COMFORTABLE,
@@ -684,7 +690,7 @@ private fun DesktopWindowScope.AppContent(
                         }
                     }
                 }
-                DesktopContentVisibility(obscured = settingsObscuresContent) {
+                DesktopContentVisibility(obscured = settingsObscuresContent || VibePlayerState.playing != null) {
                     DesktopPlayerVisibility(visible = isExpandedPlayerVisible, visibleState = playerVisibility) {
                         FullscreenPlayerView(
                             seedColor = UiState.seedColor,
@@ -695,6 +701,7 @@ private fun DesktopWindowScope.AppContent(
                 }
             }
             VideoFullscreenOverlay(colorScheme, toggleWindowFullscreen)
+            VibeOverlay(toggleWindowFullscreen, requestBackgroundFocus = { rootFocusRequester.requestFocus() })
             if (UiState.isRefreshingApp) {
                 Surface(
                     modifier = Modifier.fillMaxSize(),
@@ -708,6 +715,7 @@ private fun DesktopWindowScope.AppContent(
             }
             YouTubeSyncSnackbar(AppState.snackbarHostState)
             PlaylistCollaborationDialogs(remember { GlobalContext.get().get() })
+            PlaylistUploadDialog(remember { GlobalContext.get().get() })
             val snackbarScheme = rememberUpdatedState(colorScheme)
             PlaylistSaveFeedback(AppState.snackbarHostState)
             PlaylistSnackbarHost(AppState.snackbarHostState, modifier = Modifier.align(Alignment.BottomCenter)) { data ->
@@ -799,14 +807,14 @@ private suspend fun startupRuntimeAvailable(): Boolean {
         if (error !is Exception && error !is LinkageError) throw error
         val location = System.getProperty("java.io.tmpdir")
         val message =
-            "Metrolist cannot initialize its native runtime or temporary storage.\n\n" +
+            "MetroQueue cannot initialize its native runtime or temporary storage.\n\n" +
                 "Location: $location\n" +
                 "Error: ${error.message ?: error::class.simpleName}\n\n" +
-                "Free disk space or adjust the temporary directory, then restart Metrolist."
+                "Free disk space or adjust the temporary directory, then restart MetroQueue."
         System.err.println(message)
         error.printStackTrace(System.err)
         withTimeoutOrNull(3_000L) { startup.windowShown.await() }
-        showStartupErrorDialog(message, "Metrolist startup error")
+        showStartupErrorDialog(message, "MetroQueue startup error")
         false
     } finally {
         probe?.let { val _ = runCatching { Files.deleteIfExists(it) } }
@@ -1173,7 +1181,7 @@ private fun runDesktopApp(args: Array<String>) {
     flushDesktopCredentialWarnings()
     startup.trace("settings")
 
-    AppLogger.info("Main", "Metrolist starting up")
+    AppLogger.info("Main", "MetroQueue starting up")
     AppLogger.info("Main", "OS: ${OsUtil.name}")
     val javaVersion = Runtime.version()
     AppLogger.info(
@@ -1410,6 +1418,7 @@ private fun runDesktopApp(args: Array<String>) {
         applicationScope.launch {
             observeDiscordInitialization { DiscordRpcManager.init(GlobalYouTube.client) }
         }
+        applicationScope.launch { DiscordVoiceBot.run() }
         SkiaCacheCleaner.initialize()
         NativeMemoryTrimmer.initialize()
     }
@@ -1637,6 +1646,7 @@ private fun runDesktopApp(args: Array<String>) {
                     Screen.Library,
                     Screen.History,
                     Screen.Statistics,
+                    Screen.Vibes,
                     Screen.ListenTogether,
                 )
             }
@@ -1660,7 +1670,7 @@ private fun runDesktopApp(args: Array<String>) {
             }
         }
 
-        val appTitle = if (BuildConfig.DEBUG) "Metrolist Debug" else "Metrolist"
+        val appTitle = if (BuildConfig.DEBUG) "MetroQueue Debug" else "MetroQueue"
         val windowTitle =
             if (backendReady) {
                 PlayerState.currentTrack?.takeIf { it.title.isNotBlank() }?.let { track ->

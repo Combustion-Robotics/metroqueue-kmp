@@ -131,6 +131,7 @@ import com.metrolist.shared.ui.menu.suggestToHostMenuAction
 import com.metrolist.shared.ui.menu.tempoPitchMenuAction
 import com.metrolist.shared.ui.playback.LocalPlaybackController
 import com.metrolist.shared.ui.settings.SettingsPageId
+import com.metrolist.shared.ui.vibe.vibeMenuAction
 import com.metrolist.shared.utils.ShareUrls
 import org.jetbrains.compose.resources.stringResource
 import org.koin.core.context.GlobalContext
@@ -652,6 +653,7 @@ fun PlayerMenuPanel(
                     },
                 ),
                 listOfNotNull(
+                    vibeMenuAction(onDismiss),
                     equalizerMenuAction(onOpen = { showEqualizer = true }),
                     tempoPitchMenuAction(varispeed) { showTempoPitch = true },
                     onShowDetailsDialog?.let { action ->

@@ -38,8 +38,10 @@ import androidx.compose.material3.LinearWavyProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Scaffold
+import androidx.compose.material3.SnackbarDuration
 import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
+import androidx.compose.material3.SnackbarResult
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.TopAppBar
@@ -74,6 +76,7 @@ import com.metrolist.android.LocalMiniPlayerBottomInset
 import com.metrolist.android.LocalPlaylistAdder
 import com.metrolist.android.playback.LocalPlayerConnection
 import com.metrolist.android.playback.SongDownloadManager
+import com.metrolist.android.playback.playSmartReordered
 import com.metrolist.android.ui.component.AdaptiveModalBottomSheet
 import com.metrolist.android.ui.component.SwipeGestureHandler
 import com.metrolist.android.ui.component.TransitionEditorSheet
@@ -121,6 +124,7 @@ import com.metrolist.shared.generated.resources.remove_from_playlist
 import com.metrolist.shared.generated.resources.retry
 import com.metrolist.shared.generated.resources.save
 import com.metrolist.shared.generated.resources.share_playlist
+import com.metrolist.shared.generated.resources.smart_reorder_save
 import com.metrolist.shared.generated.resources.suggestions
 import com.metrolist.shared.model.PlaylistPresentationOptions
 import com.metrolist.shared.model.QueuePlaylist
@@ -164,6 +168,7 @@ import com.metrolist.shared.ui.components.isLikedAsState
 import com.metrolist.shared.ui.components.withoutAiLabeled
 import com.metrolist.shared.ui.icons.MetrolistIcons
 import com.metrolist.shared.ui.menu.mixingMenuActions
+import com.metrolist.shared.ui.menu.smartReorderMenuActions
 import com.metrolist.shared.ui.mixing.TransitionEditorTarget
 import com.metrolist.shared.ui.navigation.navigationPopupSource
 import com.metrolist.shared.ui.screens.PlaylistContent
@@ -182,6 +187,7 @@ import kotlinx.coroutines.awaitCancellation
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
+import org.jetbrains.compose.resources.getString
 import org.jetbrains.compose.resources.painterResource
 import org.jetbrains.compose.resources.stringResource
 import org.koin.androidx.compose.koinViewModel
@@ -323,7 +329,7 @@ fun PlaylistScreen(
             viewModel.withAllSongs { }
         }
     }
-    val isLocalPlaylist = playlistInfo?.isLocal == true || playlistId.startsWith("LP")
+    val isLocalPlaylist = playlistInfo?.isLocal ?: playlistId.startsWith("LP")
     val canRemoveFromLibrary = !isLocalPlaylist && (isFavorite || isEditablePlaylist)
     val canEditSingle = playlistInfo?.canEdit == true && (isLocalPlaylist || GlobalYouTubeRepository.instance.canManagePlaylists())
     var showCoverMethodDialog by remember { mutableStateOf(false) }
@@ -1171,6 +1177,26 @@ fun PlaylistScreen(
                         },
                     additionalActions =
                         mixingMenuActions(playlist.id) +
+                            smartReorderMenuActions(playlist.id) {
+                                viewModel.withAllSongs(allowPartialWhenOffline = true) { all ->
+                                    val order =
+                                        playerConnection?.playSmartReordered(
+                                            playlist.id,
+                                            all.fromPlaylist(queuePlaylist),
+                                            playlist.title,
+                                        ) ?: return@withAllSongs
+                                    coroutineScope.launch {
+                                        val canSave = order.changed && isLocalPlaylist && isEditablePlaylist
+                                        val result =
+                                            snackbarHostState.showSnackbar(
+                                                message = order.message,
+                                                actionLabel = if (canSave) getString(Res.string.smart_reorder_save) else null,
+                                                duration = SnackbarDuration.Long,
+                                            )
+                                        if (result == SnackbarResult.ActionPerformed) viewModel.saveOrder(order.songs)
+                                    }
+                                }
+                            } +
                             if (!canEditSingle) {
                                 listOf(
                                     PlayerMenuAction(

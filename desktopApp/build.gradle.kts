@@ -117,7 +117,8 @@ val appVersion = providers.gradleProperty("appVersion").get()
 version = appVersion
 
 // Nightly versions carry their commit as build metadata. scripts/desktop-native-image/package.py applies the same rule.
-val linuxAppId = if (Regex("""\+[0-9a-f]{7,}$""").containsMatchIn(appVersion)) "com.metrolist.desktop.nightly" else "com.metrolist.desktop"
+val desktopAppId = "com.combustion.metroqueue.next"
+val linuxAppId = if (Regex("""\+[0-9a-f]{7,}$""").containsMatchIn(appVersion)) "$desktopAppId.nightly" else desktopAppId
 extra["linuxAppId"] = linuxAppId
 
 val desktopMemoryJvmArgs =
@@ -169,6 +170,13 @@ val platformSqliteJdbc =
         from(sqliteJdbcSourceJar.map(archiveOps::zipTree)) {
             include("org/sqlite/native/$sqliteNativePath/**")
         }
+    }
+
+val libdaveNatives =
+    when (platform) {
+        "win" -> if (isArm64) "natives-win-aarch64" else "natives-win-x86-64"
+        "mac" -> "natives-darwin"
+        else -> if (isArm64) "natives-linux-aarch64" else "natives-linux-x86-64"
     }
 
 val jnaPlatform =
@@ -359,6 +367,22 @@ kotlin {
                 implementation(libs.windowstaskbar)
                 implementation(libs.taskbarprogress)
                 implementation(libs.mediacontrols)
+                // The voice bot encodes Opus with Concentus. The AES-GCM code of Tink needs none of its dependencies, and the full
+                // Protobuf runtime would clash with the lite one of the app.
+                implementation(
+                    libs.jda
+                        .get()
+                        .toString(),
+                ) {
+                    exclude(group = "club.minnced", module = "opus-java")
+                    exclude(group = "com.google.code.gson")
+                    exclude(group = "com.google.http-client")
+                    exclude(group = "com.google.protobuf")
+                }
+                implementation(libs.libdave.jda)
+                implementation(libs.libdave.jni)
+                implementation("moe.kyokobot.libdave:$libdaveNatives:${libs.versions.libdave.get()}")
+                implementation(libs.concentus)
                 // Kotlin Multiplatform's dependency handler takes exclusions only with string notation.
                 implementation(
                     libs.nucleus.window.runtime
@@ -841,8 +865,8 @@ compose.desktop {
                 "-XX:ErrorFile=${
                     when (platform) {
                         "linux" -> "\$METROLIST_JVM_ERROR_FILE"
-                        "win" -> "\$USERPROFILE/.local/state/metrolist/logs/hs_err_pid%p.log"
-                        else -> "\$HOME/.local/state/metrolist/logs/hs_err_pid%p.log"
+                        "win" -> "\$USERPROFILE/.local/state/metroqueue/metrolist/logs/hs_err_pid%p.log"
+                        else -> "\$HOME/.local/state/metroqueue/metrolist/logs/hs_err_pid%p.log"
                     }
                 }",
             ) + desktopModuleJvmArgs + desktopMemoryJvmArgs
@@ -878,9 +902,9 @@ compose.desktop {
                 } else {
                     versionComponents.joinToString(".")
                 }
-            description = "Metrolist"
-            copyright = "© 2026 Metrolist"
-            vendor = "MetrolistGroup"
+            description = "MetroQueue"
+            copyright = "© 2026 MetroQueue"
+            vendor = "MetroQueue"
 
             appResourcesRootDir.set(nativeResourcesDir)
 
@@ -906,14 +930,14 @@ compose.desktop {
                 jvmArgs += listOf("-Djava.locale.providers=CLDR,SPI", "-Dwebkit.disable.dmabuf.renderer=1")
             }
             macOS {
-                bundleID = "com.metrolist.desktop"
+                bundleID = desktopAppId
                 // Bytedeco's FFmpeg dylibs are built for macOS 15; older systems fail to load them at playback.
                 minimumSystemVersion = "15.0"
                 infoPlist {
                     extraKeysRawXml =
                         """
                         <key>NSLocalNetworkUsageDescription</key>
-                        <string>Metrolist uses the local network to find and control casting devices.</string>
+                        <string>MetroQueue uses the local network to find and control casting devices.</string>
                         <key>NSBonjourServices</key>
                         <array>
                             <string>_fcast._tcp</string>
@@ -925,7 +949,7 @@ compose.desktop {
                         <array>
                             <dict>
                                 <key>CFBundleURLName</key>
-                                <string>Metrolist URL</string>
+                                <string>MetroQueue URL</string>
                                 <key>CFBundleURLSchemes</key>
                                 <array>
                                     <string>metrolist</string>
@@ -937,7 +961,7 @@ compose.desktop {
                 }
                 iconFile.set(project.file("src/desktopMain/resources/logo.icns"))
                 dmgPackageVersion = packageVersion
-                dockName = "Metrolist"
+                dockName = "MetroQueue"
             }
         }
     }
@@ -945,8 +969,8 @@ compose.desktop {
 
 val cdsCache =
     when (platform) {
-        "win" -> "\$LOCALAPPDATA/Metrolist/cache"
-        "mac" -> "\$HOME/Library/Caches/com.metrolist.desktop"
+        "win" -> "\$LOCALAPPDATA/MetroQueue/cache"
+        "mac" -> "\$HOME/Library/Caches/$desktopAppId"
         else -> "\$METROLIST_CDS_CACHE"
     }
 // Compose assigns launcherJvmArgs while registering its tasks after project evaluation.

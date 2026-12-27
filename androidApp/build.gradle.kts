@@ -368,7 +368,7 @@ android {
     }
 
     defaultConfig {
-        applicationId = "com.metrolist.music"
+        applicationId = "com.combustion.metroqueue.next"
         minSdk = 24
         targetSdk = 37
         versionCode = 158
@@ -511,7 +511,8 @@ android {
 
 val generateAndroidStrings =
     tasks.register<GenerateAndroidStringsTask>("generateAndroidStrings") {
-        catalogDirectory.set(rootProject.layout.projectDirectory.dir("shared/src/commonMain/composeResources"))
+        dependsOn(":shared:brandComposeResources")
+        catalogDirectory.set(rootProject.layout.projectDirectory.dir("shared/build/generated/brandedComposeResources"))
         sources.from(
             project.buildFile,
             fileTree("src") {

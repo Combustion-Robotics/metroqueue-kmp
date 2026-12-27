@@ -118,6 +118,13 @@ object MetrolistIconsOutlined {
         )
     }
 
+    val ClearAll: ImageVector by lazy {
+        materialSymbol(
+            name = "Outlined.ClearAll",
+            pathData = "M120-280v-80h560v80H120Zm80-160v-80h560v80H200Zm80-160v-80h560v80H280Z",
+        )
+    }
+
     val Close: ImageVector by lazy {
         materialSymbol(
             name = "Outlined.Close",
@@ -304,6 +311,13 @@ object MetrolistIconsOutlined {
         materialSymbol(
             name = "Outlined.KeyboardArrowUp",
             pathData = "M480-528 296-344l-56-56 240-240 240 240-56 56-184-184Z",
+        )
+    }
+
+    val Landscape: ImageVector by lazy {
+        materialSymbol(
+            name = "Outlined.Landscape",
+            pathData = "m40-240 240-320 180 240h300L560-586 460-454l-50-66 150-200 360 480H40Zm521-80Zm-361 0h160l-80-107-80 107Zm0 0h160-160Z",
         )
     }
 

@@ -12,6 +12,7 @@ Read these when working on the corresponding feature. They are not prerequisites
 
 | Area | Reference |
 | --- | --- |
+| What MetroQueue changes about Metrolist's identity | [MetroQueue identity](metroqueue-identity.md) |
 | Desktop packaging, login, logs and runtime | [Desktop](desktop.md) |
 | Desktop Native Image builds and metadata | [Native Image](desktop-native-image.md) |
 | Package-manager recipes and distribution automation | [Distribution](distribution.md) |
@@ -25,10 +26,12 @@ Read these when working on the corresponding feature. They are not prerequisites
 | Android TV detection and remote-control focus | [Android TV](android-tv.md) |
 | Device pairing and remote playback | [Device Connect](device-connect.md) |
 | Script and AI assistant access, JSON endpoints and the MCP adapter | [Remote API](remote-api.md) |
+| Discord bot that plays in voice channels | [Discord voice bot](discord-voice-bot.md) |
 | Shared rooms, codecs and invitation links | [Listen Together](listen-together.md) |
 | Lyrics translation models and their monthly update | [AI translation models](ai-translation-models.md) |
 | Playback failures and automatic error skipping | [Playback errors](playback.md) |
 | Mix beat model and its file format | [Mix model](mix-model.md) |
+| Vibe mode scenes, storage and entry points | [Vibe mode](vibe-mode.md) |
 | Audio processing and equalizer profiles | [Audio processing](audio-processing.md) |
 | iOS casting and LAN streaming | [iOS casting](ios-casting.md) |
 | Sendspin speakers and Music Assistant | [Sendspin](sendspin.md) |

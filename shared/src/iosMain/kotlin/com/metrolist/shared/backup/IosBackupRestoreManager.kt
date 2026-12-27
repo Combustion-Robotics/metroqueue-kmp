@@ -260,9 +260,12 @@ class IosBackupRestoreManager(
                         }.getOrNull()
                     } ?: throw UnsupportedForeignLibraryException()
                 val enhanced =
-                    library.withMetrolistLikes(metadata[BACKUP_SETTINGS_ENTRY].takeIf { isMetrolist }).withPrismBackupData { entry ->
-                        prismDataFiles[entry]?.let { path -> fs.read(path.toPath()) { readUtf8() } }
-                    }
+                    library
+                        .withMetrolistLikes(metadata[BACKUP_SETTINGS_ENTRY].takeIf { isMetrolist })
+                        .withMetroQueueTransitions(metadata[METROQUEUE_TRANSITIONS_ENTRY])
+                        .withPrismBackupData { entry ->
+                            prismDataFiles[entry]?.let { path -> fs.read(path.toPath()) { readUtf8() } }
+                        }
                 val favorites =
                     prismDataFiles[PRISM_ARTIST_PREFERENCES]?.let { path ->
                         fs.read(path.toPath()) { readUtf8() }
@@ -403,7 +406,9 @@ class IosBackupRestoreManager(
                 val restored =
                     try {
                         readArchive(sourcePath, stagedDatabase).also { backup ->
-                            if (fileManager.fileExistsAtPath(stagedDatabase)) validateAndMigrateDatabase(stagedDatabase, backup.manifest)
+                            if (fileManager.fileExistsAtPath(stagedDatabase)) {
+                                validateAndMigrateDatabase(stagedDatabase, backup.manifest, backup.transitions)
+                            }
                         }
                     } catch (error: Exception) {
                         if (error is CancellationException || error is BackupValidationException) throw error
@@ -546,6 +551,12 @@ class IosBackupRestoreManager(
                 portableSettings =
                     portableSettings.withLegacyArtistNameAliases(bytes.decodeToString()).also(settings::validatePortableSettings)
             }
+            val transitions =
+                entries.singleOrNull { it.name == METROQUEUE_TRANSITIONS_ENTRY }?.let { entry ->
+                    readEntry(archive, entry, BackupArchiveLimits.SETTINGS_BYTES)
+                        .also { accountExtracted(it.size.toLong()) }
+                        .decodeToString()
+                }
             entries
                 .filter {
                     it.name !in
@@ -556,6 +567,7 @@ class IosBackupRestoreManager(
                             BACKUP_SETTINGS_ENTRY,
                             LEGACY_SETTINGS_ENTRY,
                             ArtistNameAliases.BACKUP_FILENAME,
+                            METROQUEUE_TRANSITIONS_ENTRY,
                         )
                 }.forEach {
                     accountExtracted(drainEntry(archive, it, entryLimit(it.name)))
@@ -564,6 +576,7 @@ class IosBackupRestoreManager(
                 manifest = manifest,
                 settings = portableSettings,
                 hasDatabase = databaseEntry != null,
+                transitions = transitions,
             )
         }
     }
@@ -571,6 +584,7 @@ class IosBackupRestoreManager(
     private suspend fun validateAndMigrateDatabase(
         path: String,
         manifest: BackupManifest?,
+        transitions: String?,
     ) {
         val referencePath = temporaryPath("schema-reference")
         val fileManager = NSFileManager.defaultManager
@@ -582,6 +596,7 @@ class IosBackupRestoreManager(
                 backup = withConnection(path, ::readBackupDatabaseInfo),
                 manifest = manifest,
                 currentIdentityHash = runCatching { withConnection(databasePath, ::readRoomIdentityHash) }.getOrNull(),
+                metroQueueTransitions = transitions,
                 convertLegacy = { version -> convertLegacyDatabase(path, version) },
             ) { Room.databaseBuilder<MusicDatabase>(name = it) }
         } finally {
@@ -920,6 +935,7 @@ class IosBackupRestoreManager(
         val manifest: BackupManifest?,
         val settings: PortableSettings?,
         val hasDatabase: Boolean,
+        val transitions: String?,
     )
 
     private class IosFileInputStream(

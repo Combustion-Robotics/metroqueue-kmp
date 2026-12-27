@@ -151,6 +151,7 @@ class AudioPlayer(
     }
 
     private var currentVolume = 1.0f
+    private var currentMirrorGain: Float? = null
     private var normalizationGain = 1f
     private var audioOutputEnabled = true
     private var preferredDevice: Any? = null
@@ -242,7 +243,7 @@ class AudioPlayer(
                         preparingInputStream = null
                         decoder = d
                         renderer = preparedRenderer
-                        preparedRenderer?.setVolume(effectiveVolume())
+                        preparedRenderer?.setVolume(effectiveVolume(), mirrorGain = currentMirrorGain)
                         preparedRenderer?.normalizationGain = normalizationGain
                         isPaused = startPaused
                         isRunning = false
@@ -273,7 +274,7 @@ class AudioPlayer(
     private fun createRenderer(decoder: AudioDecoder): AudioRenderer =
         rendererFactory(decoder.sampleRate, decoder.audioChannels, synchronized(preparationLock) { preferredDevice }).also {
             synchronized(preparationLock) {
-                it.setVolume(effectiveVolume())
+                it.setVolume(effectiveVolume(), mirrorGain = currentMirrorGain)
                 it.normalizationGain = normalizationGain
                 it.setPreferredDevice(preferredDevice)
             }
@@ -572,7 +573,7 @@ class AudioPlayer(
                     if (!canAdoptOutput(output) || pendingSeek != null) return false
                     val idle = renderer
                     val startMs = idle?.getMeasuredPlayedPositionMs() ?: pendingRendererPositionMs ?: 0L
-                    output.setVolume(effectiveVolume())
+                    output.setVolume(effectiveVolume(), mirrorGain = currentMirrorGain)
                     output.setPreferredDevice(preferredDevice)
                     output.setPlaybackSpeed(currentPlaybackSpeed)
                     output.setPlaybackPitch(currentPlaybackPitch)
@@ -874,10 +875,12 @@ class AudioPlayer(
     fun setVolume(
         volume: Float,
         endOfFade: Boolean = false,
+        mirrorGain: Float? = null,
     ) {
         synchronized(preparationLock) {
             currentVolume = volume
-            renderer?.setVolume(effectiveVolume(), endOfFade)
+            currentMirrorGain = mirrorGain
+            renderer?.setVolume(effectiveVolume(), endOfFade, currentMirrorGain)
         }
     }
 
@@ -885,7 +888,7 @@ class AudioPlayer(
         synchronized(preparationLock) {
             if (audioOutputEnabled == enabled) return
             audioOutputEnabled = enabled
-            renderer?.setVolume(effectiveVolume())
+            renderer?.setVolume(effectiveVolume(), mirrorGain = currentMirrorGain)
         }
     }
 

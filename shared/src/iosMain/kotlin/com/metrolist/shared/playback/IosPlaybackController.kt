@@ -1815,6 +1815,17 @@ internal class IosPlaybackController(
             }
         }
         scope.launch {
+            startRadioAfterAddedSongs(
+                queue = player.queueState,
+                isPlaying = player.isPlaying,
+                isRadioQueue = { explicitDeviceRadio },
+                isShuffled = { isShuffled.value },
+                isInTransition = { player.isCrossfadeReportingActive.value || pendingPlayback.value != null },
+                canStartRadio = { repeatMode.value == RepeatMode.OFF && !guestLocked && isLocalPlaybackOwner() },
+                startRadio = ::startRadio,
+            )
+        }
+        scope.launch {
             combine(
                 player.currentMediaItemIndex,
                 player.songQueue,

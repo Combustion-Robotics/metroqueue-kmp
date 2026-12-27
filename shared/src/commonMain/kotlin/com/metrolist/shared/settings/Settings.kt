@@ -11,6 +11,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.snapshots.Snapshot
+import com.metrolist.shared.AppIdentity
 import com.metrolist.shared.BuildConfig
 import com.metrolist.shared.api.lyrics.AiProviderPreset
 import com.metrolist.shared.api.lyrics.AiProviderPresets
@@ -82,6 +83,8 @@ import com.metrolist.shared.constants.CastEnabledKey
 import com.metrolist.shared.constants.CastVolumeStepKey
 import com.metrolist.shared.constants.ClassicRecommendationsKey
 import com.metrolist.shared.constants.CollectionCoversKey
+import com.metrolist.shared.constants.CrossfadeOnSkipKey
+import com.metrolist.shared.constants.CustomVibesJsonKey
 import com.metrolist.shared.constants.DatabaseLikesRecoveryVersionKey
 import com.metrolist.shared.constants.DefaultOpenTabKey
 import com.metrolist.shared.constants.DelegatedSessionDataSyncIdKey
@@ -95,14 +98,18 @@ import com.metrolist.shared.constants.DesktopStoppedDownloadIdsJsonKey
 import com.metrolist.shared.constants.DesktopWindowPlacementKey
 import com.metrolist.shared.constants.DesktopWindowPositionKey
 import com.metrolist.shared.constants.DeviceConnectDefaultDeviceIdKey
+import com.metrolist.shared.constants.DeviceConnectDeletionsJsonKey
 import com.metrolist.shared.constants.DeviceConnectExperimentalEnabledKey
 import com.metrolist.shared.constants.DeviceConnectServerPortKey
+import com.metrolist.shared.constants.DeviceConnectSyncDataKey
 import com.metrolist.shared.constants.DevtoolsBenchmarkClientsKey
 import com.metrolist.shared.constants.DevtoolsPlaybackClientKey
 import com.metrolist.shared.constants.DevtoolsUnlockedKey
 import com.metrolist.shared.constants.DisableAnimatedArtworkOnMobileDataKey
 import com.metrolist.shared.constants.DiscordAlbumTemplateKey
 import com.metrolist.shared.constants.DiscordPendingAuthSessionKey
+import com.metrolist.shared.constants.DiscordVoiceBotEnabledKey
+import com.metrolist.shared.constants.DiscordVoiceBotTokenKey
 import com.metrolist.shared.constants.DownloadQueueJsonKey
 import com.metrolist.shared.constants.DownloadedCollectionSortDirectionKey
 import com.metrolist.shared.constants.DownloadedCollectionSortKey
@@ -161,6 +168,7 @@ import com.metrolist.shared.constants.ListenTogetherServerMetadataKey
 import com.metrolist.shared.constants.LoudnessLevelKey
 import com.metrolist.shared.constants.LyricsActiveByRealTimingKey
 import com.metrolist.shared.constants.LyricsAlwaysShowBackgroundLinesKey
+import com.metrolist.shared.constants.LyricsBeatEffectsKey
 import com.metrolist.shared.constants.LyricsNeutralColorKey
 import com.metrolist.shared.constants.LyricsOpenRouterOAuthKey
 import com.metrolist.shared.constants.LyricsOpenRouterOAuthSessionKey
@@ -174,6 +182,7 @@ import com.metrolist.shared.constants.LyricsYoutubeMusicEnabledKey
 import com.metrolist.shared.constants.MatugenThemeKey
 import com.metrolist.shared.constants.MetroEasterEggUnlockedKey
 import com.metrolist.shared.constants.MinimumSongDurationSecondsKey
+import com.metrolist.shared.constants.MixAnyQueueKey
 import com.metrolist.shared.constants.MixedPlaylistsJsonKey
 import com.metrolist.shared.constants.MonochromePlayerControlsKey
 import com.metrolist.shared.constants.MultilineSongTitlesKey
@@ -181,6 +190,7 @@ import com.metrolist.shared.constants.MusicMembershipKey
 import com.metrolist.shared.constants.MusicVideoCacheJsonKey
 import com.metrolist.shared.constants.MusicVideoPlaybackEnabledKey
 import com.metrolist.shared.constants.MusicVideoQualityKey
+import com.metrolist.shared.constants.NewRadioAfterAddedSongsKey
 import com.metrolist.shared.constants.OfflineModeKey
 import com.metrolist.shared.constants.PauseOnMuteKey
 import com.metrolist.shared.constants.PendingContinuePlaybackKey
@@ -210,6 +220,7 @@ import com.metrolist.shared.constants.PromptContinuePlaybackKey
 import com.metrolist.shared.constants.QueuedYouTubeHistoryJsonKey
 import com.metrolist.shared.constants.RecentPlayedSearchSongsJsonKey
 import com.metrolist.shared.constants.RemoteApiAllowNetworkKey
+import com.metrolist.shared.constants.RemoteApiBrowserRemoteKey
 import com.metrolist.shared.constants.RemoteApiClientsKey
 import com.metrolist.shared.constants.RemoteApiEnabledKey
 import com.metrolist.shared.constants.RemoteApiMcpEnabledKey
@@ -224,6 +235,7 @@ import com.metrolist.shared.constants.SentryEnabledKey
 import com.metrolist.shared.constants.ShowBottomNavHomeKey
 import com.metrolist.shared.constants.ShowBottomNavLibraryKey
 import com.metrolist.shared.constants.ShowBottomNavSearchKey
+import com.metrolist.shared.constants.ShowBottomNavVibesKey
 import com.metrolist.shared.constants.ShowExpressiveMiniPlayerLikeButtonKey
 import com.metrolist.shared.constants.ShowExpressiveMiniPlayerNextButtonKey
 import com.metrolist.shared.constants.ShowExpressiveMiniPlayerPlayPauseButtonKey
@@ -284,6 +296,8 @@ import com.metrolist.shared.model.SortDirection
 import com.metrolist.shared.playback.SleepTimerDefaults
 import com.metrolist.shared.remoteapi.DEFAULT_REMOTE_API_PORT
 import com.metrolist.shared.update.ReleaseVersion
+import com.metrolist.shared.vibe.CustomVibes
+import com.metrolist.shared.vibe.Vibe
 import com.metrolist.shared.youtube.playback.PlaybackNetworkState
 import com.metrolist.shared.youtube.playback.PlaybackNetworkStateStore
 import com.russhwolf.settings.get
@@ -373,6 +387,8 @@ class Settings(
     var artistNameAliasesJson by preference(ArtistNameAliasesJsonKey, "{}")
     var playbackClientStatsJson by preference(PlaybackClientStatsJsonKey, "{}")
     var playbackClientStatsLaunches by preference(PlaybackClientStatsLaunchesKey, 0)
+    var customVibesJson by preference(CustomVibesJsonKey, "[]")
+    val customVibes: List<Vibe> by derivedStateOf { CustomVibes.decode(customVibesJson) }
     val artistNameAliases: Map<String, String> by derivedStateOf { ArtistNameAliases.deserialize(artistNameAliasesJson) }
 
     var tokenLoginWarningDismissed by preference(TokenLoginWarningDismissedKey, false)
@@ -574,6 +590,7 @@ class Settings(
     var crossfadeEnabled by preference(false)
     var crossfadeDuration by preference(10f)
     var crossfadeGapless by preference(true)
+    var crossfadeOnSkip by preference(CrossfadeOnSkipKey, true)
     private var storedOfflineMode by preference(OfflineModeKey, OfflineMode.OFF)
     var offlineMode: OfflineMode
         get() = storedOfflineMode
@@ -582,6 +599,7 @@ class Settings(
             PlaybackNetworkStateStore.setOfflineMode(value)
         }
 
+    var mixAnyQueue by preference(MixAnyQueueKey, false)
     var automixMobileData by preference(AutomixMobileDataKey, false)
     var audioOffloadFailedBuild by preference(AudioOffloadFailedBuildKey, "")
     var sponsorBlockEnabled by preference(SponsorBlockEnabledKey, false)
@@ -617,6 +635,7 @@ class Settings(
     var activeLyricsAboveArtwork by preference(ActiveLyricsAboveArtworkKey, false)
     var lyricsActiveByRealTiming by preference(LyricsActiveByRealTimingKey, false)
     var lyricsProgressiveBlur by preference(LyricsProgressiveBlurKey, false)
+    var lyricsBeatEffects by preference(LyricsBeatEffectsKey, true)
 
     var lyricsTextPosition by preference("CENTER")
     var activeLyricsTextPosition by preference(ActiveLyricsTextPositionKey, "CENTER")
@@ -817,6 +836,7 @@ class Settings(
     var showBottomNavHome by preference(ShowBottomNavHomeKey, true)
     var showBottomNavSearch by preference(ShowBottomNavSearchKey, true)
     var showBottomNavLibrary by preference(ShowBottomNavLibraryKey, true)
+    var showBottomNavVibes by preference(ShowBottomNavVibesKey, false)
     var speedDialArtworkRefreshTimes by blobPreference(SpeedDialArtworkRefreshTimesKey)
     var speedDialSurprisePinned by preference(SpeedDialSurprisePinnedKey, false)
 
@@ -876,8 +896,8 @@ class Settings(
     var discordButton1Text by preference("Listen on YouTube Music")
     var discordButton1Url by preference("{song.url}")
     var discordButton2Enabled by preference(true)
-    var discordButton2Text by preference("Visit Metrolist")
-    var discordButton2Url by preference("https://github.com/MetrolistGroup/Metrolist")
+    var discordButton2Text by preference("Visit ${AppIdentity.NAME}")
+    var discordButton2Url by preference(AppIdentity.REPOSITORY_URL)
     var discordUsername by preference("")
     var discordName by preference("")
     var discordAvatar by preference("")
@@ -940,11 +960,17 @@ class Settings(
     var deviceConnectPairedDevices by preference("")
     var deviceConnectDefaultDeviceId by preference(DeviceConnectDefaultDeviceIdKey, "")
     var deviceConnectServerPort by preference(DeviceConnectServerPortKey, 0)
+    var deviceConnectSyncData by preference(DeviceConnectSyncDataKey, true)
+    var deviceConnectDeletionsJson by preference(DeviceConnectDeletionsJsonKey, "")
     var sendspinCredentials by preference(SendspinCredentialsKey, "")
+
+    var discordVoiceBotEnabled by preference(DiscordVoiceBotEnabledKey, false)
+    var discordVoiceBotToken by preference(DiscordVoiceBotTokenKey, "")
 
     var remoteApiEnabled by preference(RemoteApiEnabledKey, false)
     var remoteApiMcpEnabled by preference(RemoteApiMcpEnabledKey, false)
     var remoteApiAllowNetwork by preference(RemoteApiAllowNetworkKey, false)
+    var remoteApiBrowserRemote by preference(RemoteApiBrowserRemoteKey, false)
     var remoteApiPort by preference(RemoteApiPortKey, DEFAULT_REMOTE_API_PORT)
     var remoteApiClients by preference(RemoteApiClientsKey, "")
 
@@ -961,6 +987,7 @@ class Settings(
     var disableLoadMoreWhenRepeatAll by preference(false)
     var preventDuplicateTracksInQueue by preference(false)
     var addToQueueBeforeUpcoming by preference(AddToQueueBeforeUpcomingKey, true)
+    var newRadioAfterAddedSongs by preference(NewRadioAfterAddedSongsKey, false)
     var innerTubeCookie by preference("")
     var isQueueLocked by preference(true)
     var playerConfigRemoteJson by preference("")
@@ -1219,6 +1246,7 @@ class Settings(
             NavItem(NavigationId.LIBRARY),
             NavItem(NavigationId.HISTORY),
             NavItem(NavigationId.STATISTICS),
+            NavItem(NavigationId.VIBES),
             NavItem(NavigationId.LISTEN_TOGETHER),
         ).joinToString(",") { "${it.id}:${it.visible}" },
     )
@@ -1499,6 +1527,10 @@ class Settings(
                         if (AnimatedArtworkCacheSizeKey !in legacy && (canvasLimit != null || coverLimit != null)) {
                             legacy[AnimatedArtworkCacheSizeKey] = combinedAnimatedArtworkCacheLimit(canvasLimit, coverLimit)
                         }
+                        // MetroQueue 1.6's Smart mix covered every queue and used the crossfade switch as its own.
+                        if (legacy.remove("mixMode") == "SMART" && legacy["crossfadeEnabled"]?.let(::legacyBoolean) == true) {
+                            legacy[MixAnyQueueKey] = true
+                        }
                         if (legacy.remove("pureBlack")?.let(::legacyBoolean) == true) {
                             legacy["themeMode"] = ThemeMode.PURE_BLACK.name
                         }
@@ -1655,6 +1687,7 @@ class Settings(
                     "spotifySession",
                     LyricsOpenRouterOAuthSessionKey,
                     DiscordPendingAuthSessionKey,
+                    DiscordVoiceBotTokenKey,
                 )
         private val nonPortableKeys =
             secureSettingsKeys +
@@ -1669,6 +1702,7 @@ class Settings(
                     AutoDownloadPlaylistAdditionsKey,
                     KeepDownloadedPlaylistsJsonKey,
                     MixedPlaylistsJsonKey,
+                    MixAnyQueueKey,
                     AutomixMobileDataKey,
                     OfflineModeKey,
                     CarLightsDeviceAddressKey,
@@ -1688,9 +1722,13 @@ class Settings(
                     IosCustomFontRevisionKey,
                     "deviceConnectEnabled",
                     DeviceConnectExperimentalEnabledKey,
+                    DiscordVoiceBotEnabledKey,
+                    DeviceConnectSyncDataKey,
+                    DeviceConnectDeletionsJsonKey,
                     RemoteApiEnabledKey,
                     RemoteApiMcpEnabledKey,
                     RemoteApiAllowNetworkKey,
+                    RemoteApiBrowserRemoteKey,
                     "deviceConnectDeviceId",
                     "deviceConnectLastUsedDeviceId",
                     "listenTogetherAutoJoinPairedRoom",

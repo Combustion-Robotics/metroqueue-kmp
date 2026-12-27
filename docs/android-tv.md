@@ -8,6 +8,8 @@ Android TV uses the same Compose UI as tablets. There is no separate TV interfac
 
 The result reaches shared UI through `LocalIsTv`. Read that instead of checking the platform or the screen size.
 
+A TV without an account can show and play the library of a paired phone. See [Signed-out TV](device-connect.md#signed-out-tv).
+
 ## Focus
 
 The remote only reaches what can take focus, and the user can only follow it when the focus ring is visible.

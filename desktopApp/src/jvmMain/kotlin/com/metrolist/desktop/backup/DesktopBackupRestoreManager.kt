@@ -12,6 +12,7 @@ import com.metrolist.shared.backup.BackupArchiveLimits
 import com.metrolist.shared.backup.BackupManifest
 import com.metrolist.shared.backup.BackupPlatform
 import com.metrolist.shared.backup.LEGACY_SETTINGS_ENTRY
+import com.metrolist.shared.backup.METROQUEUE_TRANSITIONS_ENTRY
 import com.metrolist.shared.backup.checkpointBackupDatabase
 import com.metrolist.shared.backup.copyLegacyBackupTables
 import com.metrolist.shared.backup.copyLimited
@@ -147,6 +148,7 @@ object DesktopBackupRestoreManager {
                             BACKUP_DATABASE_ENTRY, "$BACKUP_DATABASE_ENTRY-wal" -> File(restoreDir, entry.name)
                             BACKUP_SETTINGS_ENTRY -> File(restoreDir, BACKUP_SETTINGS_ENTRY)
                             ArtistNameAliases.BACKUP_FILENAME -> File(restoreDir, ArtistNameAliases.BACKUP_FILENAME)
+                            METROQUEUE_TRANSITIONS_ENTRY -> File(restoreDir, METROQUEUE_TRANSITIONS_ENTRY)
                             LEGACY_SETTINGS_ENTRY -> File(restoreDir, LEGACY_SETTINGS_ENTRY).also { foundLegacySettings = true }
                             else -> null
                         }
@@ -162,7 +164,8 @@ object DesktopBackupRestoreManager {
                             }
                         extractedBytes += destination.outputStream().buffered().use { zip.copyLimited(it, limit) }
                         restrictToOwner(destination, directory = false)
-                        foundData = true
+                        // Transitions are only restored into the backup's database.
+                        if (entry.name != METROQUEUE_TRANSITIONS_ENTRY) foundData = true
                     } else if (entry.name == "$BACKUP_DATABASE_ENTRY-shm") {
                         extractedBytes += zip.discard(BackupArchiveLimits.DATABASE_BYTES)
                     } else {
@@ -173,7 +176,7 @@ object DesktopBackupRestoreManager {
                     entry = zip.nextEntry
                 }
             }
-            check(foundData) { "Backup does not contain Metrolist data" }
+            check(foundData) { "Backup does not contain MetroQueue data" }
             val stagedWal = File(restoreDir, "$BACKUP_DATABASE_ENTRY-wal")
             check(!stagedWal.exists() || File(restoreDir, BACKUP_DATABASE_ENTRY).exists()) { "Backup WAL has no database" }
             val portableSettings = File(restoreDir, BACKUP_SETTINGS_ENTRY).takeIf(File::exists)
@@ -197,6 +200,7 @@ object DesktopBackupRestoreManager {
                 aliases.delete()
             }
             File(restoreDir, LEGACY_SETTINGS_ENTRY).delete()
+            val transitions = File(restoreDir, METROQUEUE_TRANSITIONS_ENTRY)
             File(restoreDir, BACKUP_DATABASE_ENTRY).takeIf(File::exists)?.let { staged ->
                 if (stagedWal.exists()) {
                     JdbcSQLiteDriver().open(staged.absolutePath).use(::checkpointBackupDatabase)
@@ -204,8 +208,9 @@ object DesktopBackupRestoreManager {
                 }
                 validateDatabase(staged)
                 ensureCurrentDatabaseExists()
-                prepareStagedDatabase(staged, manifest)
+                prepareStagedDatabase(staged, manifest, transitions.takeIf(File::exists)?.readText())
             }
+            transitions.delete()
             if (arm) markRestoreReady()
         }.onFailure { restoreDir.deleteRecursively() }
 
@@ -431,6 +436,7 @@ object DesktopBackupRestoreManager {
     private fun prepareStagedDatabase(
         file: File,
         manifest: BackupManifest?,
+        transitions: String?,
     ) {
         val reference = File.createTempFile("restore-schema-", ".db", restoreDir)
         try {
@@ -443,6 +449,7 @@ object DesktopBackupRestoreManager {
                     backup = driver.open(file.absolutePath).use(::readBackupDatabaseInfo),
                     manifest = manifest,
                     currentIdentityHash = databaseIdentityHash(databaseFile),
+                    metroQueueTransitions = transitions,
                     convertLegacy = { version -> convertLegacyDatabase(file, version) },
                 ) { Room.databaseBuilder<MusicDatabase>(name = it) }
             }

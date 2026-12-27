@@ -42,6 +42,7 @@ import com.metrolist.shared.playlist.deleteStoredPlaylist
 import com.metrolist.shared.playlist.moveSongInLocalPlaylist
 import com.metrolist.shared.playlist.removeSongsFromStoredPlaylist
 import com.metrolist.shared.playlist.removeStoredPlaylistCover
+import com.metrolist.shared.playlist.saveLocalPlaylistOrder
 import com.metrolist.shared.playlist.setStoredPlaylistBookmarked
 import com.metrolist.shared.playlist.setStoredPlaylistCover
 import com.metrolist.shared.playlist.updateStoredPlaylist
@@ -737,6 +738,21 @@ object PlaylistAlbumState {
         pendingPlaylistReorder = PendingPlaylistReorder(playlistId, moves, moving, previousData)
         unfilteredPlaylistData = preview
         playlistData = unfilteredPlaylistData.withoutBlockedContent()
+    }
+
+    /** Stores [songs] as the order of a local playlist, for Smart Reorder. */
+    fun saveOrder(
+        playlistId: String,
+        songs: List<SongItem>,
+    ) {
+        AppState.scope.launch {
+            val result = withContext(Dispatchers.IO) { saveLocalPlaylistOrder(database, playlistId, songs.map { it.id }) }
+            if (result.isFailure) {
+                AppState.snackbarHostState.showSnackbar(getString(Res.string.error_occurred))
+            } else if (selectedPlaylistId == playlistId) {
+                fetchPlaylistData(playlistId, addToHistory = false, forceRefresh = true)
+            }
+        }
     }
 
     fun commitPendingReorder() {

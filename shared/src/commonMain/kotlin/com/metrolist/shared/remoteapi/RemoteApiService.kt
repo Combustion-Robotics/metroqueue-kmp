@@ -22,23 +22,29 @@ class ApiRequest(
     val method: String,
     val path: String,
     val fromLoopback: Boolean,
-    val hasOrigin: Boolean,
+    /** The web page that sent the request, or null when it does not come from a browser. */
+    val origin: String?,
     val authorization: String?,
     val mcpProtocolVersion: String? = null,
+    val host: String? = null,
+    val fromLocalNetwork: Boolean = fromLoopback,
     /** Returns the body text, or null when it is larger than [REMOTE_API_MAX_BODY_BYTES]. */
     val readBody: suspend () -> String?,
 )
 
 class ApiResponse(
     val status: Int,
-    /** A JSON document, or null for an empty response. */
+    /** A document of [contentType], or null for an empty response. */
     val body: String? = null,
+    val contentType: String = "application/json",
+    val headers: Map<String, String> = emptyMap(),
 )
 
 /**
- * Routing and authorization for every transport. A request is refused when it carries an Origin header or comes
- * from another device while remote access is off, and otherwise needs the token of an authorised client. Only then
- * does it reach an operation, either as a JSON endpoint or, when the adapter is on, as an MCP tool call.
+ * Routing and authorization for every transport. A request is refused when it carries the Origin header of a page other
+ * than the browser remote or comes from another device while remote access is off, and otherwise needs the token of an
+ * authorised client. Only then does it reach an operation, either as a JSON endpoint or, when the adapter is on, as an
+ * MCP tool call. The page of the browser remote and its pairing requests are the only ones that work without a token.
  */
 class RemoteApiService(
     private val api: ApiOperations,
@@ -46,13 +52,18 @@ class RemoteApiService(
     private val mcp: McpAdapter,
     private val allowNetwork: () -> Boolean,
     private val mcpEnabled: () -> Boolean,
+    private val browserRemote: BrowserRemote? = null,
 ) {
     suspend fun handle(request: ApiRequest): ApiResponse {
-        // Browsers send Origin; refusing it keeps web pages, including DNS rebinding, away from the server.
-        if (request.hasOrigin) return ApiResponse(FORBIDDEN)
+        // Browsers send Origin; refusing it keeps other web pages, including DNS rebinding, away from the server.
+        if (request.origin != null && browserRemote?.isOwnPage(request) != true) return ApiResponse(FORBIDDEN)
         if (!request.fromLoopback && !allowNetwork()) return ApiResponse(FORBIDDEN)
-        if (clients.authenticate(request.authorization) == null) return ApiResponse(UNAUTHORIZED)
         val path = request.path.substringBefore('?').trimEnd('/')
+        browserRemote?.handleUnpaired(path, request)?.let { return it }
+        val client = clients.authenticate(request.authorization) ?: return ApiResponse(UNAUTHORIZED)
+        browserRemote?.handlePaired(path, request)?.let { return it }
+        val operation = path.substringAfter("$REMOTE_API_BASE_PATH/", missingDelimiterValue = "")
+        if (client.isBrowser && browserRemote?.allows(client, operation) != true) return ApiResponse(FORBIDDEN)
         return when {
             path == REMOTE_API_MCP_PATH -> {
                 if (mcpEnabled()) handleMcp(request) else ApiResponse(NOT_FOUND)

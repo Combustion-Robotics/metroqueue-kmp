@@ -84,6 +84,16 @@ A `REPLACE_QUEUE` command carries `recommendationsLocked` to keep a selected-son
 
 iOS Bonjour discovery admits at most 128 queued, resolving or resolved services, starts at most 32 resolvers at once, and starts queued services when a resolver finishes or is removed. The shared manager retains up to 128 unpaired peers without active connections. Paired peers and active sessions are preserved. Removing a peer releases its endpoint metadata, and callbacks from replaced resolvers cannot publish new results.
 
+## Playlists and transitions
+
+Paired devices keep local playlists and custom transitions equal over the same encrypted link, in `deviceconnect/data/`. "Sync playlists and transitions" turns it off and is on by default. A device that takes part sends `dataVersion` 1 in its `DEVICE_INFO`. Send `DATA` frames only to peers that do: older versions close the connection on an unknown message type. Later versions of the format may only add optional fields.
+
+Once both sides support it, each sends the last change time of every item it holds and its recorded deletions, and each answers with the items the other lacks. Later changes follow about two seconds after they are stored. A device passes on what it receives, so two devices that never meet still sync through a third. `DATA` uses the playback chunk format with its own assembler, and playback messages may go between its chunks.
+
+The newer copy of a playlist or transition replaces the older one as a whole. A deletion wins over changes made before it. Times come from each device's clock, so a device with a wrong clock can win or lose unfairly. Every edit of a local playlist must therefore update `lastUpdateTime`, and every deletion of a local playlist or a transition must be recorded in `DeviceDataDeletions`, which keeps the newest 500 of each kind. Deletions are left out of backups. An item that is stored although it was deleted later than it changed came from a restored backup, so it counts as changed now and returns on all devices.
+
+Playlists sync when they are editable and stored on the device, including device copies of YouTube playlists. YouTube playlists sync through the account, and automatic playlists stay local. Device files are not sent. A device keeps its own files in a playlist it receives, each behind the song it followed. Covers sync when they have a web address. Transitions sync for every playlist id, including YouTube playlists. Whether a playlist plays with Mix stays a setting of each device.
+
 ## Transport and account identity
 
 Admission allows two unauthenticated incoming connections per source and four total. Preserve capacity for authenticated/outgoing peers. Discovery retains alternate endpoints and does not replace a live authenticated endpoint with advertisements.
@@ -94,7 +104,21 @@ Normalize personal sync IDs `||account-id` to `account-id` and channel IDs `chan
 
 Login retains a valid identity extracted from the WebView. If it is missing, account discovery may recover the identity from exactly one account; multiple accounts require selection. Cookie-only sign-in and restored sessions may also recover the API's selected account. Windows uses the helper credentials for discovery before validating and saving the selected account. An empty selectable list after helper login may reuse its validated identity.
 
-Unresolved account IDs cannot pair. Exchange the `resolved` flag without an account proof so peers can show identity recovery instead of a false account mismatch. Obtain fresh account identity by signing in and selecting the same channel. Never guess a channel or allow unresolved identities. Genuine mismatches stay blocked.
+Unresolved account IDs cannot pair. Exchange the `resolved` flag without an account proof so peers can show identity recovery instead of a false account mismatch. Obtain fresh account identity by signing in and selecting the same channel. Never guess a channel or allow unresolved identities. Genuine mismatches stay blocked, except for a signed-out TV.
+
+## Signed-out TV
+
+A TV without an account can pair with a signed-in device. Both peers must advertise `pairsSignedOutTv` in `IDENTITY` and support code pairing, and both people must still approve the same code. A signed-out TV sends `true`, a signed-out device that is not a TV sends `false`. Two different accounts, and a signed-in device with a signed-out phone or desktop, stay blocked. Apps without the field also block the pair.
+
+In such a session the signed-in device sets `sharesLibrary` in `DEVICE_INFO`, and only then may the TV send `LIBRARY_REQUEST`. Without a `playlistId` it asks for the library: liked songs, playlists, albums and artists. With one it asks for the songs of that playlist, which must be in the library. The answer is gzipped JSON in `LIBRARY` chunks with the same limits as playback state; a message without a chunk means there is no answer. Playback messages can go between the chunks. A request in any other session is a protocol violation.
+
+`PhoneLibrary` copies only the fields the TV needs, on both sides. Account tokens, local files, uploaded songs, hidden items and covers stored on the device never leave it. Saved YouTube playlists are left out until the library has loaded for the current account, because the database does not record whose they are.
+
+Android TV keeps the copy in `noBackupFilesDir/phone_libraries`, so it also works while the other device is away. `PhoneLibraries` refreshes it on connection and every 15 minutes, loads playlists in advance and deletes the copy after the device is forgotten on the TV. It appears at the top of the TV's library while the TV is signed out. Playlists and transitions do not sync in such a session, in either direction, because the TV would otherwise mix the library with its own. The TV plays the songs itself without an account, so songs that YouTube only plays for signed-in users fail there.
+
+## Pairing notification
+
+On Android, `PairingNotification` shows the code of a Device Connect or browser remote pairing while the app is not on screen. Tapping it opens the app, where the pairing is approved. The notification goes away when the pairing ends or its code expires.
 
 ## Opt-in network tests
 

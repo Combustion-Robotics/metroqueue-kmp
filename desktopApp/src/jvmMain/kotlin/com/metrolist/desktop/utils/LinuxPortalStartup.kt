@@ -7,6 +7,7 @@ import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.ui.InternalComposeUiApi
 import androidx.compose.ui.LocalSystemTheme
 import androidx.compose.ui.SystemTheme
+import com.metrolist.shared.AppIdentity
 import com.metrolist.shared.utils.OsUtil
 import com.sun.jna.Callback
 import com.sun.jna.Library
@@ -36,7 +37,7 @@ internal object LinuxPortalStartup {
     private const val PORTAL_PATH = "/org/freedesktop/portal/desktop"
 
     // Nothing owns this name, so the bus answers a redirected call with an error at once.
-    private const val UNOWNED_NAME = "com.metrolist.desktop.UnusedPortalProxy"
+    private const val UNOWNED_NAME = "${AppIdentity.DESKTOP_APP_ID}.UnusedPortalProxy"
 
     private interface MessageFilter : Callback {
         fun invoke(

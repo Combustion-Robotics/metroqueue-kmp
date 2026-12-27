@@ -1452,6 +1452,17 @@ internal class AndroidQueueCoordinator(
     // Only radio candidates pass through here, so feed filtering applies.
     private fun isSongBlocked(song: SongItem): Boolean = BlockedContent.isHiddenFromFeeds(song) || SoundProof.matches(song)
 
+    /** Stops loading the rest of the playlist behind this queue, and returns the page to pass to [resumePlaylistPages]. */
+    fun stopPlaylistPages(): PlaylistPage? {
+        playlistPageJob?.cancel()
+        playlistPageJob = null
+        return playlistPage.also { playlistPage = null }
+    }
+
+    fun resumePlaylistPages(page: PlaylistPage) {
+        playlistPage = page
+    }
+
     suspend fun <T> withQueueLoading(
         isPlaybackLoading: Boolean = false,
         block: suspend () -> T,

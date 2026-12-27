@@ -16,6 +16,7 @@ import com.metrolist.shared.generated.resources.Res
 import com.metrolist.shared.generated.resources.now_playing
 import com.metrolist.shared.settings.Settings
 import com.metrolist.shared.ui.components.LocalVisualWorkActive
+import com.metrolist.shared.ui.vibe.VibePlayerState
 import com.metrolist.shared.utils.OsUtil
 import com.sun.jna.platform.win32.Kernel32
 import com.sun.jna.platform.win32.WinBase
@@ -88,6 +89,7 @@ private fun onWakeThread(action: DisplayWakeLock.() -> Unit) {
 /** Whether playback content the Keep screen on setting covers is on screen, ignoring flags left over from hidden panels. */
 private fun contentKeepsDisplayAwake(): Boolean {
     if (!PlayerState.isPlaying) return false
+    if (VibePlayerState.playing != null) return true
     // Leaving the expanded player hides the fullscreen video but keeps its flag, which also hides the mini viewer.
     val videoPresented =
         if (PlayerState.isExpanded) UiState.showVideoFullscreen else UiState.showVideoViewer && !UiState.showVideoFullscreen

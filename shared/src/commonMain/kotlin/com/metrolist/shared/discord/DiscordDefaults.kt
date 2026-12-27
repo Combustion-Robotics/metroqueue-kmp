@@ -1,5 +1,6 @@
 package com.metrolist.shared.discord
 
+import com.metrolist.shared.AppIdentity
 import com.metrolist.shared.BuildConfig
 
 expect val platformOs: String
@@ -16,8 +17,8 @@ object DiscordDefaults {
     const val BUTTON1_LABEL = "Listen on YouTube Music"
     const val BUTTON1_URL_TEMPLATE = "{song.url}"
 
-    const val BUTTON2_LABEL = "Visit Metrolist"
-    private const val PROJECT_URL = "https://github.com/MetrolistGroup/Metrolist"
+    const val BUTTON2_LABEL = "Visit ${AppIdentity.NAME}"
+    private const val PROJECT_URL = AppIdentity.REPOSITORY_URL
     const val BUTTON2_URL = PROJECT_URL
 
     const val STATE_TEMPLATE = "{artist.name}"

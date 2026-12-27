@@ -23,9 +23,9 @@ object MixingAnalysis {
             database.dao(),
             PlayerState.queue.state,
             SongCacheManager.mixLocalAudio,
-        ) { song, urgent ->
-            // Only songs about to play or open in the editor are worth a download.
-            (if (urgent) resourceOf(song) else localResourceOf(song))?.let { AutomixSources.file(it) }
+        ) { song, download ->
+            // Only songs about to play, open in the editor or asked for are worth a download.
+            (if (download) resourceOf(song) else localResourceOf(song))?.let { AutomixSources.file(it) }
         }
     }
 
@@ -39,6 +39,11 @@ object MixingAnalysis {
         playlistId: String,
         songs: List<SongItem>,
     ) = queue.enqueue(playlistId, songs)
+
+    fun request(
+        playlistId: String,
+        songs: List<SongItem>,
+    ) = queue.request(playlistId, songs)
 
     fun focus(
         playlistId: String,

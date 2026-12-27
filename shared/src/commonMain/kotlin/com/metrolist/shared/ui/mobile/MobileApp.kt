@@ -233,6 +233,7 @@ import com.metrolist.shared.ui.components.PlaylistEditDialog
 import com.metrolist.shared.ui.components.PlaylistEditor
 import com.metrolist.shared.ui.components.PlaylistSaveFeedback
 import com.metrolist.shared.ui.components.PlaylistSnackbarHost
+import com.metrolist.shared.ui.components.PlaylistUploadDialog
 import com.metrolist.shared.ui.components.PopupContent
 import com.metrolist.shared.ui.components.PopupVisibility
 import com.metrolist.shared.ui.components.RefreshIndicator
@@ -313,6 +314,11 @@ import com.metrolist.shared.ui.theme.rememberArtworkSeedColor
 import com.metrolist.shared.ui.theme.resolveThemeSeedColor
 import com.metrolist.shared.ui.utils.rememberFileSizeFormatter
 import com.metrolist.shared.ui.utils.setText
+import com.metrolist.shared.ui.vibe.VibeDialogs
+import com.metrolist.shared.ui.vibe.VibeEditScreen
+import com.metrolist.shared.ui.vibe.VibePlayer
+import com.metrolist.shared.ui.vibe.VibePlayerState
+import com.metrolist.shared.ui.vibe.VibesScreen
 import com.metrolist.shared.ui.wrapped.WrappedHomeCard
 import com.metrolist.shared.ui.wrapped.WrappedScreen
 import com.metrolist.shared.utils.BlockScreenshots
@@ -411,6 +417,7 @@ fun MobileApp(
                 },
                 onUpdateName = manager::updateDeviceName,
                 onUpdateServerPort = manager::updateServerPort,
+                onSyncDataChange = manager::updateDataSync,
                 onRescan = manager::rescan,
                 onConnectDirect = manager::connectDirect,
                 onPair = manager::pair,
@@ -1055,6 +1062,7 @@ fun MobileApp(
                                                 onSwitchChannel = { open(MobileRoute.Login(isSwitchingChannel = true)) },
                                                 onNavigateToHistory = { open(MobileRoute.History) },
                                                 onNavigateToStatistics = { open(MobileRoute.Statistics) },
+                                                onNavigateToVibes = { open(MobileRoute.Vibes) },
                                                 onNavigateToIntegrations = { open(MobileRoute.Integrations) },
                                                 onNavigateToSettings = { open(MobileRoute.Settings()) },
                                                 onLogout = { complete ->
@@ -1467,6 +1475,24 @@ fun MobileApp(
                                     onBack = ::back,
                                     formatMonth = formatHistoryMonth,
                                     onSongMenu = { menuItem = MobileMenuSelection(it) },
+                                    modifier = Modifier.fillMaxSize().padding(routePadding),
+                                )
+                            }
+
+                            MobileRoute.Vibes -> {
+                                VibesScreen(
+                                    onNavigateBack = ::back,
+                                    onEdit = { open(MobileRoute.VibeEdit(it)) },
+                                    contentPadding = PaddingValues(bottom = playerContentPadding),
+                                    modifier = Modifier.fillMaxSize().padding(routePadding),
+                                )
+                            }
+
+                            is MobileRoute.VibeEdit -> {
+                                VibeEditScreen(
+                                    vibeId = route.id,
+                                    onNavigateBack = ::back,
+                                    contentPadding = PaddingValues(bottom = playerContentPadding),
                                     modifier = Modifier.fillMaxSize().padding(routePadding),
                                 )
                             }
@@ -2124,6 +2150,7 @@ fun MobileApp(
 
             YouTubeSyncSnackbar(snackbarHostState)
             PlaylistCollaborationDialogs(database)
+            PlaylistUploadDialog(database)
             PopupVisibility(visible = YouTubeSessionState.showExpiredSessionNotice.collectAsState().value) {
                 AlertDialog(
                     onDismissRequest = YouTubeSessionState::dismissExpiredSessionNotice,
@@ -2295,6 +2322,7 @@ fun MobileApp(
                         lyricsVisible = playerUiState.isLyricsVisible,
                         lyricsFullscreenVisible = playerUiState.isLyricsVisible && playerUiState.isLyricsExpanded,
                         isPlaying = playerUiState.isPlaying,
+                        vibeVisible = VibePlayerState.playing != null,
                     )
                     CompositionLocalProvider(
                         LocalContentObscured provides false,
@@ -2454,6 +2482,10 @@ fun MobileApp(
                         }
                     }
                 }
+            }
+            VibeDialogs(isGuest = isListenTogetherGuest)
+            VibePlayerState.playing?.let { vibe ->
+                VibePlayer(vibe = vibe, isGuest = isListenTogetherGuest, onClose = VibePlayerState::close)
             }
         }
     }

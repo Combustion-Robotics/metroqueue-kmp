@@ -1,0 +1,188 @@
+/*
+ * Metrolist Project (C) 2026
+ * Licensed under GPL-3.0 | See git history for contributors
+ */
+
+package com.metrolist.shared.deviceconnect.data
+
+import com.metrolist.shared.deviceconnect.DEVICE_CONNECT_MAX_PLAYBACK_BYTES
+import com.metrolist.shared.deviceconnect.DcJson
+import com.metrolist.shared.utils.Logger
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.FlowPreview
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.channels.Channel
+import kotlinx.coroutines.flow.debounce
+import kotlinx.coroutines.launch
+import kotlin.time.Duration.Companion.seconds
+
+private const val TAG = "DeviceDataSync"
+private const val TRANSITIONS_PER_MESSAGE = 500
+private val changeDelay = 2.seconds
+
+/**
+ * Keeps playlists and transitions equal on connected devices. Both sides start by sending the times of everything they
+ * hold and answer with what the other lacks, then send each change as it happens.
+ */
+internal class DeviceDataSync(
+    private val scope: CoroutineScope,
+    private val store: () -> DeviceDataStore,
+    private val sendBytes: suspend (deviceId: String, bytes: ByteArray) -> Boolean,
+) {
+    private sealed interface Event {
+        class Connected(
+            val deviceId: String,
+        ) : Event
+
+        class Disconnected(
+            val deviceId: String,
+        ) : Event
+
+        class Received(
+            val deviceId: String,
+            val message: DeviceDataMessage,
+        ) : Event
+
+        data object Changed : Event
+    }
+
+    /** What a device is known to hold; null until it has said so. */
+    private class Peer {
+        var versions: DeviceDataVersions? = null
+        var deleted = DeviceDataVersions()
+    }
+
+    private val events = Channel<Event>(Channel.UNLIMITED)
+
+    // Only the worker touches these.
+    private val peers = mutableMapOf<String, Peer>()
+    private var observer: Job? = null
+
+    init {
+        scope.launch(Dispatchers.Default) {
+            for (event in events) {
+                try {
+                    handle(event)
+                } catch (error: CancellationException) {
+                    throw error
+                } catch (error: Exception) {
+                    Logger.w(TAG, "Sync step failed", error)
+                }
+            }
+        }
+    }
+
+    fun connected(deviceId: String) {
+        events.trySend(Event.Connected(deviceId))
+    }
+
+    fun disconnected(deviceId: String) {
+        events.trySend(Event.Disconnected(deviceId))
+    }
+
+    fun received(
+        deviceId: String,
+        message: DeviceDataMessage,
+    ) {
+        events.trySend(Event.Received(deviceId, message))
+    }
+
+    private suspend fun handle(event: Event) {
+        when (event) {
+            is Event.Connected -> {
+                peers[event.deviceId] = Peer()
+                observeChanges()
+                val snapshot = store().snapshot()
+                send(event.deviceId, DeviceDataMessage(versions = snapshot.versions, deleted = snapshot.deleted))
+            }
+
+            is Event.Disconnected -> {
+                peers.remove(event.deviceId)
+                if (peers.isEmpty()) {
+                    observer?.cancel()
+                    observer = null
+                }
+            }
+
+            is Event.Received -> {
+                val peer = peers[event.deviceId] ?: return
+                val message = event.message
+                message.versions?.let { peer.versions = it }
+                peer.deleted = peer.deleted.latest(message.deleted)
+                peer.versions =
+                    peer.versions?.latest(
+                        DeviceDataVersions(
+                            playlists = message.playlists.associate { it.id to it.updatedAt },
+                            transitions = message.transitions.associate { it.key to it.updatedAt },
+                        ),
+                    )
+                store().apply(message)
+                sendChanges()
+            }
+
+            Event.Changed -> {
+                sendChanges()
+            }
+        }
+    }
+
+    @OptIn(FlowPreview::class)
+    private fun observeChanges() {
+        if (observer?.isActive == true) return
+        observer =
+            scope.launch(Dispatchers.Default) {
+                try {
+                    store().changes().debounce(changeDelay).collect { events.trySend(Event.Changed) }
+                } catch (error: CancellationException) {
+                    throw error
+                } catch (error: Exception) {
+                    Logger.w(TAG, "Watching for changes failed", error)
+                }
+            }
+    }
+
+    private suspend fun sendChanges() {
+        if (peers.values.none { it.versions != null }) return
+        val store = store()
+        val snapshot = store.snapshot()
+        peers.forEach { (deviceId, peer) -> sendMissing(deviceId, peer, store, snapshot) }
+    }
+
+    private suspend fun sendMissing(
+        deviceId: String,
+        peer: Peer,
+        store: DeviceDataStore,
+        snapshot: DeviceDataSnapshot,
+    ) {
+        val versions = peer.versions ?: return
+        val missing = snapshot.versions.newerThan(versions)
+        val deleted = snapshot.deleted.newerThan(peer.deleted)
+        if (!deleted.isEmpty()) {
+            if (!send(deviceId, DeviceDataMessage(deleted = deleted))) return
+            peer.deleted = peer.deleted.latest(deleted)
+        }
+        missing.transitions.keys.chunked(TRANSITIONS_PER_MESSAGE).forEach { keys ->
+            val message = DeviceDataMessage(transitions = keys.map { snapshot.transitions.getValue(it).toSynced() })
+            if (!send(deviceId, message)) return
+        }
+        missing.playlists.keys.forEach { id ->
+            if (!send(deviceId, DeviceDataMessage(playlists = listOf(store.load(snapshot.playlists.getValue(id)))))) return
+        }
+        peer.versions = versions.latest(missing)
+    }
+
+    /** False when the connection is gone; the next one starts over. */
+    private suspend fun send(
+        deviceId: String,
+        message: DeviceDataMessage,
+    ): Boolean {
+        val bytes = DcJson.encodeToString(message).encodeToByteArray()
+        if (bytes.size > DEVICE_CONNECT_MAX_PLAYBACK_BYTES) {
+            Logger.w(TAG, "Skipped data that is too large to sync (${bytes.size} bytes)")
+            return true
+        }
+        return sendBytes(deviceId, bytes)
+    }
+}

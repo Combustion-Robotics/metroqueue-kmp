@@ -43,6 +43,7 @@ import com.metrolist.shared.ui.navigation.NavigationBackHandler
 import com.metrolist.shared.ui.playback.LocalPlaybackKeyFocus
 import com.metrolist.shared.ui.playback.PlaybackKeyFocus
 import com.metrolist.shared.ui.utils.desktopScrollEvent
+import com.metrolist.shared.ui.vibe.VibePlayerState
 import com.metrolist.shared.utils.OsUtil
 import dev.nucleusframework.window.ExperimentalNucleusApi
 import dev.nucleusframework.window.tao.isRepeat
@@ -554,6 +555,11 @@ internal fun handleShortcut(
 
             UiState.showVideoFullscreenLyrics -> {
                 UiState.showVideoFullscreenLyrics = false
+                true
+            }
+
+            VibePlayerState.playing != null -> {
+                VibePlayerState.close()
                 true
             }
 

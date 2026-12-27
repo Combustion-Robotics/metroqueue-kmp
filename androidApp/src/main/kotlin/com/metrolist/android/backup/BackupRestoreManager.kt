@@ -26,6 +26,7 @@ import com.metrolist.shared.backup.BackupDatabaseInfo
 import com.metrolist.shared.backup.BackupManifest
 import com.metrolist.shared.backup.BackupPlatform
 import com.metrolist.shared.backup.LEGACY_SETTINGS_ENTRY
+import com.metrolist.shared.backup.METROQUEUE_TRANSITIONS_ENTRY
 import com.metrolist.shared.backup.checkpointBackupDatabase
 import com.metrolist.shared.backup.copyLegacyBackupTables
 import com.metrolist.shared.backup.copyLimited
@@ -260,6 +261,7 @@ class BackupRestoreManager(
                     stagedLegacySettings.delete()
 
                     var aliasJson: String? = null
+                    var transitionsJson: String? = null
                     var foundDb = false
                     var foundSettings = false
                     var foundLegacySettings = false
@@ -304,6 +306,13 @@ class BackupRestoreManager(
                                         val bytes = zip.readLimited(BackupArchiveLimits.SETTINGS_BYTES)
                                         extractedBytes += bytes.size
                                         aliasJson = bytes.decodeToString()
+                                    }
+
+                                    METROQUEUE_TRANSITIONS_ENTRY -> {
+                                        check(transitionsJson == null) { "Backup contains duplicate transitions" }
+                                        val bytes = zip.readLimited(BackupArchiveLimits.SETTINGS_BYTES)
+                                        extractedBytes += bytes.size
+                                        transitionsJson = bytes.decodeToString()
                                     }
 
                                     BACKUP_MANIFEST_ENTRY -> {
@@ -376,7 +385,13 @@ class BackupRestoreManager(
                         if (backupMetadata.version > currentDbVersion) {
                             throw IncompatibleBackupException(backupMetadata.version, currentDbVersion)
                         }
-                        prepareStagedDatabase(stagedDb, backupMetadata, manifest, readRoomIdentityHash(File(currentDbPath))) {
+                        prepareStagedDatabase(
+                            stagedDb,
+                            backupMetadata,
+                            manifest,
+                            readRoomIdentityHash(File(currentDbPath)),
+                            transitionsJson,
+                        ) {
                             restoreStage = RestoreStage.CONVERTING_DATABASE
                             convertLegacyDatabase(stagedDb, File(currentDbPath))
                             restoreStage = RestoreStage.VALIDATING_DATABASE
@@ -452,6 +467,7 @@ class BackupRestoreManager(
         backup: BackupDatabaseInfo,
         manifest: BackupManifest?,
         currentIdentityHash: String?,
+        transitionsJson: String?,
         convertLegacy: suspend (Int) -> Unit,
     ) {
         val reference = File.createTempFile("restore-schema-", ".db", context.cacheDir)
@@ -463,6 +479,7 @@ class BackupRestoreManager(
                 backup = backup,
                 manifest = manifest,
                 currentIdentityHash = currentIdentityHash,
+                metroQueueTransitions = transitionsJson,
                 convertLegacy = convertLegacy,
             ) { Room.databaseBuilder<MusicDatabase>(context = context, name = it) }
         } finally {

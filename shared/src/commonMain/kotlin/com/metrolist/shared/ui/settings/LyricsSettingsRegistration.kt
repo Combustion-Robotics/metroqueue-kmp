@@ -171,6 +171,12 @@ internal fun SettingsUiRegistryBuilder.registerLyricsSettings(host: SharedSettin
                 choices = lyricsAnimationChoices,
                 selectedChoiceId = settings.lyricsAnimationStyle,
             ) { settings.lyricsAnimationStyle = it }
+            switch(
+                id = "lyricsBeatEffects",
+                title = stringResource(Res.string.lyrics_beat_effects),
+                description = stringResource(Res.string.lyrics_beat_effects_description),
+                checked = settings.lyricsBeatEffects,
+            ) { settings.lyricsBeatEffects = it }
             inlineSlider(
                 id = "lyricsTextSize",
                 title = stringResource(Res.string.lyrics_text_size),

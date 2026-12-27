@@ -1,5 +1,6 @@
 package com.metrolist.shared.utils
 
+import com.metrolist.shared.AppIdentity
 import java.io.File
 import java.nio.file.FileVisitResult
 import java.nio.file.Files
@@ -15,7 +16,7 @@ actual suspend fun clearWebCookies() {
             osName.contains("win", ignoreCase = true) -> {
                 val localAppData = System.getenv("LOCALAPPDATA")?.takeIf(String::isNotBlank)
                 val baseDirectory = localAppData?.let(::File) ?: File(userHome, "AppData/Local")
-                val appDirectory = File(baseDirectory, "Metrolist")
+                val appDirectory = File(baseDirectory, AppIdentity.NAME)
                 listOf(
                     File(appDirectory, "WebView2"),
                     File(appDirectory, "login-helper"),
@@ -24,7 +25,7 @@ actual suspend fun clearWebCookies() {
             }
 
             osName.contains("mac", ignoreCase = true) -> {
-                val appDirectory = File(userHome, "Library/Application Support/Metrolist")
+                val appDirectory = File(userHome, "Library/Application Support/${AppIdentity.NAME}")
                 listOf(File(appDirectory, "WebView"), File(appDirectory, "WebView-Spotify")) to appDirectory
             }
 
@@ -36,7 +37,7 @@ actual suspend fun clearWebCookies() {
                         ?.let(::File)
                         ?.takeIf(File::isAbsolute)
                 val baseDirectory = xdgDataHome ?: File(userHome, ".local/share")
-                val appDirectory = File(baseDirectory, "Metrolist")
+                val appDirectory = File(baseDirectory, AppIdentity.NAME)
                 listOf(File(appDirectory, "WebView"), File(appDirectory, "WebView-Spotify")) to appDirectory
             }
         }

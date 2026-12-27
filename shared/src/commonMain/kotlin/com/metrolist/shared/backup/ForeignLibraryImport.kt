@@ -16,6 +16,7 @@ import com.metrolist.shared.db.entities.AlbumEntity
 import com.metrolist.shared.db.entities.ArtistEntity
 import com.metrolist.shared.db.entities.Event
 import com.metrolist.shared.db.entities.HistoryProvenance
+import com.metrolist.shared.db.entities.MixingTransitionEntity
 import com.metrolist.shared.db.entities.PlaylistEntity
 import com.metrolist.shared.db.entities.PlaylistSongMap
 import com.metrolist.shared.db.entities.toSongItem
@@ -137,6 +138,7 @@ data class ForeignLibrary(
     val artists: List<ForeignBookmark>,
     val albums: List<ForeignBookmark>,
     val profileId: String? = null,
+    val transitions: List<MixingTransitionEntity> = emptyList(),
 )
 
 data class ForeignImportSummary(
@@ -920,6 +922,7 @@ suspend fun MusicDatabase.importForeignLibrary(
                 dao.upsert(stored.copy(bookmarkedAt = album.bookmarkedAt.timestamp()))
             }
         }
+        dao.mergeMetroQueueTransitions(library.transitions)
     }
     if (newLikes.isNotEmpty()) onNewLikes(newLikes.sortedByDescending { it.first }.map { it.second })
     return ForeignImportSummary(

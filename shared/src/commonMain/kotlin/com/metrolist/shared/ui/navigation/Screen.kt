@@ -152,6 +152,14 @@ sealed class Screen : NavKey {
     data object History : Screen()
 
     @Serializable
+    data object Vibes : Screen()
+
+    @Serializable
+    data class VibeEdit(
+        val id: String? = null,
+    ) : Screen()
+
+    @Serializable
     data object AndroidAuto : Screen()
 
     @Serializable
@@ -185,6 +193,13 @@ sealed class Screen : NavKey {
     data class AutoPlaylist(
         val type: String,
     ) : Screen()
+
+    /** The library a paired device shares with a signed-out TV, or one of its playlists. */
+    @Serializable
+    data class PhoneLibrary(
+        val deviceId: String,
+        val playlistId: String? = null,
+    ) : Screen()
 }
 
 val Screen.navigationId: String?
@@ -194,6 +209,7 @@ val Screen.navigationId: String?
             Screen.Library -> NavigationId.LIBRARY
             Screen.History -> NavigationId.HISTORY
             Screen.Statistics -> NavigationId.STATISTICS
+            Screen.Vibes -> NavigationId.VIBES
             Screen.ListenTogether -> NavigationId.LISTEN_TOGETHER
             else -> null
         }
@@ -204,6 +220,7 @@ fun screenForNavigationId(id: String): Screen? =
         NavigationId.LIBRARY -> Screen.Library
         NavigationId.HISTORY -> Screen.History
         NavigationId.STATISTICS -> Screen.Statistics
+        NavigationId.VIBES -> Screen.Vibes
         NavigationId.LISTEN_TOGETHER -> Screen.ListenTogether
         else -> null
     }

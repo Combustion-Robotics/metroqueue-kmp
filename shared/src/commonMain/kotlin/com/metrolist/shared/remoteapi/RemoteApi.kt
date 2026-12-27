@@ -78,13 +78,14 @@ class RemoteApi(
                         objectSchema(required = listOf("query")) {
                             stringProperty("query", "Search text, for example an artist and song title.")
                             integerProperty("limit", "Maximum number of results, 1 to $MAX_SEARCH_RESULTS. Defaults to 10.")
+                            booleanProperty("with_artwork", "Include cover addresses. Defaults to false.")
                         },
                     effect = ApiEffect.READS,
                     handler = ::searchSongs,
                 ),
                 ApiOperation(
                     name = "list_playlists",
-                    description = "List the playlists in the Metrolist library with their IDs and song counts.",
+                    description = "List the playlists in the MetroQueue library with their IDs and song counts.",
                     inputSchema = objectSchema {},
                     effect = ApiEffect.READS,
                     handler = { listPlaylists() },
@@ -192,7 +193,17 @@ class RemoteApi(
         val page = repository.searchFiltered(query, SearchFilter.SONG)
         val songs = page.items.filterIsInstance<SongItem>().take(limit)
         if (songs.isEmpty() && page.onlineSearchFailed) throw ApiException("YouTube Music search failed.")
-        return buildJsonArray { songs.forEach { add(it.toJson()) } }
+        val withArtwork = arguments.boolean("with_artwork") == true
+        return buildJsonArray {
+            songs.forEach { song ->
+                add(
+                    buildJsonObject {
+                        putSong(song)
+                        if (withArtwork) putArtwork(song, LIST_ARTWORK_SIZE)
+                    },
+                )
+            }
+        }
     }
 
     private fun isVisible(playlist: PlaylistEntity): Boolean {
@@ -376,7 +387,7 @@ class RemoteApi(
             Logger.e(REMOTE_API_LOG_TAG, "Editing a synced playlist failed", error)
             throw ApiException(
                 when (error) {
-                    is OfflineModeException -> "Offline mode is on in Metrolist, so the synced playlist was not changed."
+                    is OfflineModeException -> "Offline mode is on in MetroQueue, so the synced playlist was not changed."
                     is PlaylistNotFoundException -> "YouTube Music no longer has this playlist, so it was removed from the library."
                     is PlaylistRemovalFailedException -> "The YouTube Music account does not own this playlist, so it was not deleted."
                     else -> "YouTube Music did not confirm the change. Try again."

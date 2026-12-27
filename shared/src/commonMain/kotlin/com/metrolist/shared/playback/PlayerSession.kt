@@ -110,6 +110,13 @@ interface PlayerSession {
 
     fun removeQueueEntries(entryKeys: Set<Long>): QueueRemoval?
 
+    /** Removes every song except the current one. */
+    fun clearQueue(): QueueRemoval? {
+        val queue = queueState.value
+        val current = queue.entries.getOrNull(queue.currentIndex) ?: return null
+        return removeQueueEntries(queue.entries.mapTo(mutableSetOf()) { it.key } - current.key)
+    }
+
     fun pendingQueueRemovals(): List<QueueRemoval>
 
     fun discardQueueUndo(removals: List<QueueRemoval>)
@@ -123,6 +130,12 @@ interface PlayerSession {
     ): Boolean
 
     fun reorderQueueEntries(entryKeys: List<Long>): Boolean
+
+    /** Finds the tempo and key of [songs] in the background, for Smart Reorder. */
+    fun requestMixingAnalysis(
+        songs: List<SongItem>,
+        playlistId: String = ANY_QUEUE_MIX,
+    ) = Unit
 
     fun onSongDisliked(songId: String)
 

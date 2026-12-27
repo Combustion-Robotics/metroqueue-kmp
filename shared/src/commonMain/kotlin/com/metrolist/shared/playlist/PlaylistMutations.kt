@@ -7,6 +7,7 @@ import com.metrolist.shared.db.entities.PlaylistEntity
 import com.metrolist.shared.db.entities.PlaylistSongMap
 import com.metrolist.shared.db.upsertHistorySongs
 import com.metrolist.shared.db.withDatabaseTransaction
+import com.metrolist.shared.deviceconnect.data.DeviceDataDeletions
 import com.metrolist.shared.model.PlaylistItem
 import com.metrolist.shared.model.SongItem
 import com.metrolist.shared.model.canEdit
@@ -400,6 +401,34 @@ suspend fun moveSongInLocalPlaylist(
         }
     }
 
+/**
+ * Stores [songIds] as the order of a playlist that only exists in this app. Rows the list doesn't name, such as unavailable
+ * songs or ones added meanwhile, follow at the end in their old order.
+ */
+suspend fun saveLocalPlaylistOrder(
+    database: MusicDatabase,
+    playlistId: String,
+    songIds: List<String>,
+): Result<Unit> =
+    playlistMutation {
+        playlistAddMutex.withLock {
+            database.withDatabaseTransaction {
+                val dao = database.dao()
+                val entity = checkNotNull(dao.findPlaylistEntity(playlistId))
+                check(remotePlaylistId(entity, playlistId) == null && entity.isEditable)
+                val left = dao.playlistSongMaps(entity.id, Int.MIN_VALUE).toMutableList()
+                val ordered =
+                    songIds.mapNotNull { id ->
+                        left.indexOfFirst { it.songId == id }.takeIf { it >= 0 }?.let(left::removeAt)
+                    }
+                (ordered + left).forEachIndexed { position, mapping ->
+                    if (mapping.position != position) dao.updateMappingPosition(entity.id, mapping.id, position)
+                }
+                dao.update(entity.copy(lastUpdateTime = Clock.System.now().toLocalDateTime(TimeZone.UTC)))
+            }
+        }
+    }
+
 suspend fun moveSongInStoredPlaylist(
     database: MusicDatabase,
     repository: YouTubeRepository,
@@ -678,6 +707,7 @@ suspend fun deleteStoredPlaylist(
             // A successful remote removal can also mean an unlike or a missing playlist.
             if (remoteId == null) database.dao().deleteMixingTransitions(mixingPlaylistKey(mixId))
         }
+        if (remoteId == null && entity != null) DeviceDataDeletions.playlistDeleted(entity.id, mixingPlaylistKey(mixId))
         if (MixedPlaylists.isMixed(mixId)) {
             // Serialize the read-modify-write with playlist menu toggles after deletion commits.
             withContext(NonCancellable + Dispatchers.Main.immediate) { MixedPlaylists.setMixed(mixId, false) }

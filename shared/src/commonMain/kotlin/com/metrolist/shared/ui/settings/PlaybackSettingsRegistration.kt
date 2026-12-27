@@ -19,6 +19,8 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import com.metrolist.shared.generated.resources.*
+import com.metrolist.shared.generated.resources.new_radio_after_added_songs
+import com.metrolist.shared.generated.resources.new_radio_after_added_songs_desc
 import com.metrolist.shared.playback.automix.Automix
 import com.metrolist.shared.settings.KeepScreenOnMode
 import com.metrolist.shared.settings.LoudnessLevel
@@ -329,6 +331,15 @@ internal fun SettingsUiRegistryBuilder.registerPlaybackSettings(host: SharedSett
                 settings.crossfadeGapless = it
                 host.onSettingChanged(SettingsChangeEffect.AUDIO, null)
             }
+            if (host.platform != SettingsPlatform.IOS) {
+                switch(
+                    id = "crossfadeOnSkip",
+                    title = stringResource(Res.string.crossfade_on_skip),
+                    description = stringResource(Res.string.crossfade_on_skip_desc),
+                    checked = settings.crossfadeOnSkip,
+                    enabled = settings.crossfadeEnabled,
+                ) { settings.crossfadeOnSkip = it }
+            }
         }
         group("queue", stringResource(Res.string.queue)) {
             switch(
@@ -371,6 +382,12 @@ internal fun SettingsUiRegistryBuilder.registerPlaybackSettings(host: SharedSett
                 description = stringResource(Res.string.add_to_queue_before_upcoming_desc),
                 checked = settings.addToQueueBeforeUpcoming,
             ) { settings.addToQueueBeforeUpcoming = it }
+            switch(
+                id = "newRadioAfterAddedSongs",
+                title = stringResource(Res.string.new_radio_after_added_songs),
+                description = stringResource(Res.string.new_radio_after_added_songs_desc),
+                checked = settings.newRadioAfterAddedSongs,
+            ) { settings.newRadioAfterAddedSongs = it }
             switch(
                 id = "preventDuplicates",
                 title = stringResource(Res.string.prevent_duplicate_tracks_in_queue),
@@ -453,6 +470,12 @@ internal fun SettingsUiRegistryBuilder.registerPlaybackSettings(host: SharedSett
                     ),
                 )
                 info("mixSkipped", stringResource(Res.string.settings_mix_skipped), stringResource(Res.string.settings_mix_skipped_desc))
+                switch(
+                    id = "mixAnyQueue",
+                    title = stringResource(Res.string.settings_mix_any_queue),
+                    description = stringResource(Res.string.settings_mix_any_queue_desc),
+                    checked = settings.mixAnyQueue,
+                ) { settings.mixAnyQueue = it }
                 // Desktop networks are never reported as mobile data.
                 if (host.platform != SettingsPlatform.DESKTOP) {
                     switch(

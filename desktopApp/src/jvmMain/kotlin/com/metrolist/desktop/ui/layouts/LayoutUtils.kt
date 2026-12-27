@@ -241,6 +241,8 @@ object LayoutUtils {
             Screen.Library,
             Screen.History,
             Screen.Statistics,
+            Screen.Vibes,
+            is Screen.VibeEdit,
             Screen.ListenTogether,
             -> {
                 clearContentSelection(clearSearch = true)
