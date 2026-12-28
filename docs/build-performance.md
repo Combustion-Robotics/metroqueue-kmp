@@ -1,5 +1,7 @@
 # Build performance
 
+MetroQueue runs every workflow on GitHub-hosted runners and starts Nightly, CI on main and the FFmpeg warmer by hand. The Blacksmith sections below describe upstream Metrolist.
+
 ## Release verification gate
 
 A version-only bump and its release metadata skip automatic platform verification. Before any packaging or staging, the release gate checks the equivalent source revision. It accepts only successful GitHub Actions check runs from the expected main-branch workflows, including the actual verification jobs. Missing, failed, pending and skipped required checks block the release. The gate retries transient API failures twice. Workflow display names do not affect it; renaming a workflow file requires updating the tested `CHECKS` mapping in `.github/scripts/release_verification.py`. See [releasing](releasing.md#reuse-verification) for recovery.

@@ -2,6 +2,15 @@
 
 Metrolist is a YouTube Music client for Android, desktop and iOS.
 
+## MetroQueue
+
+This repository is MetroQueue, a fork of Metrolist that adds its own features. The rules below come from upstream and apply here too, except these:
+
+- [Rejected features](#rejected-features) are upstream's. MetroQueue may add its own features from that list when the owner asks.
+- Keep upstream merges easy: put MetroQueue code in new files where possible, and keep edits to upstream files small.
+- Do not rename the `com.metrolist` Kotlin packages.
+- Never open issues or PRs in MetrolistGroup repositories without the owner's approval.
+
 ## One task per PR
 
 - Keep each PR to one task or issue. Include all affected callers and platforms needed to complete it.
