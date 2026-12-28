@@ -152,6 +152,7 @@ import com.metrolist.shared.generated.resources.saved_to_library
 import com.metrolist.shared.generated.resources.select_all
 import com.metrolist.shared.generated.resources.select_track_by_artist
 import com.metrolist.shared.generated.resources.shuffle
+import com.metrolist.shared.generated.resources.smart_reorder
 import com.metrolist.shared.generated.resources.suggested_tracks
 import com.metrolist.shared.generated.resources.undo
 import com.metrolist.shared.generated.resources.unlock_queue
@@ -161,6 +162,7 @@ import com.metrolist.shared.model.moveSelection
 import com.metrolist.shared.playback.LocalPlayerSession
 import com.metrolist.shared.playback.QueueRemoval
 import com.metrolist.shared.playback.SleepTimerState
+import com.metrolist.shared.playback.automix.Automix
 import com.metrolist.shared.settings.Settings
 import com.metrolist.shared.ui.LocalIsTv
 import com.metrolist.shared.ui.components.AiBadge
@@ -199,6 +201,7 @@ import com.metrolist.shared.utils.Logger
 import com.metrolist.shared.utils.formatQueueDuration
 import com.metrolist.shared.viewmodels.PlayerViewModel
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.launch
 import org.jetbrains.compose.resources.getPluralString
 import org.jetbrains.compose.resources.getString
 import org.jetbrains.compose.resources.pluralStringResource
@@ -266,6 +269,8 @@ sealed class QueueEvent {
     data object LikeSelected : QueueEvent()
 
     data object ToggleShuffle : QueueEvent()
+
+    data object SmartReorder : QueueEvent()
 
     data object CycleRepeat : QueueEvent()
 
@@ -464,6 +469,9 @@ fun QueueScreen(
     }
     val canControlPlayback = state.canControlPlayback && !isListenTogetherGuest
     val showReorderHandleSpace = !isTv && isUnlocked && canControlPlayback
+    // Any other reordered queue stops blending, so the order would not matter there.
+    val canSmartReorder =
+        canControlPlayback && (isTv || isUnlocked) && Automix.isSupported && Settings.shared.mixAnyQueue && state.tracks.size > 2
     val systemBars = playerSystemBars()
     val navigationBarBottomPadding = derivedInset(systemBars) { systemBars.getBottom(this).toDp() }
     val allTracks = remember(state.tracks, state.suggestedTracks) { state.tracks + state.suggestedTracks }
@@ -645,6 +653,18 @@ fun QueueScreen(
                             },
                             actions = {
                                 headerActions()
+                                if (canSmartReorder && !isTv) {
+                                    IconButton(
+                                        onClick = {
+                                            hapticManager.perform(HapticEvent.PRESS)
+                                            onEvent(QueueEvent.SmartReorder)
+                                        },
+                                        modifier = Modifier.size(48.dp),
+                                        shapes = IconButtonDefaults.shapes(),
+                                    ) {
+                                        Icon(MetrolistIcons.Outlined.Tune, stringResource(Res.string.smart_reorder))
+                                    }
+                                }
                                 if (isTv) {
                                     IconButton(
                                         onClick = {
@@ -984,6 +1004,7 @@ fun QueueScreen(
                 track = menuTrack,
                 selecting = tvSelecting,
                 canControlPlayback = canControlPlayback,
+                canSmartReorder = canSmartReorder,
                 canMove = canControlPlayback && reorderEnabled && menuTrack?.entryKey in tvEntryKeys,
                 onMove = {
                     menuTrack?.let { tvMovement = tvMovement.grab(it.entryKey) }
@@ -1763,6 +1784,7 @@ fun QueueScreen(
     val downloadSongs = platform.rememberSongDownloader()
     val addToPlaylist = platform.rememberPlaylistAdder()
     val queueTitleFallback = stringResource(Res.string.queue)
+    val coroutineScope = rememberCoroutineScope()
     val snackbarHostState = remember { SnackbarHostState() }
     val currentEntryKey = uiState.queueEntryKeys.getOrNull(uiState.currentQueueIndex)
 
@@ -1895,6 +1917,7 @@ fun QueueScreen(
                         event == QueueEvent.CommitReorder ||
                         event == QueueEvent.DeleteSelected ||
                         event == QueueEvent.ToggleShuffle ||
+                        event == QueueEvent.SmartReorder ||
                         event == QueueEvent.CycleRepeat ||
                         event == QueueEvent.TogglePlayPause ||
                         event == QueueEvent.Previous ||
@@ -2001,6 +2024,26 @@ fun QueueScreen(
 
                 QueueEvent.ToggleShuffle -> {
                     viewModel.toggleShuffle()
+                }
+
+                QueueEvent.SmartReorder -> {
+                    if (pendingReorder == null) {
+                        coroutineScope.launch {
+                            smartReorderQueue(
+                                queue =
+                                    uiState.queueEntryKeys.filter { it >= 0 }.mapNotNull { key ->
+                                        viewModel.getQueueSong(key)?.let { key to it }
+                                    },
+                                currentKey = currentEntryKey,
+                                currentKeys = {
+                                    viewModel.uiState.value.queueEntryKeys
+                                        .filter { it >= 0 }
+                                },
+                                snackbarHostState = snackbarHostState,
+                                reorder = viewModel::reorderQueueEntries,
+                            )
+                        }
+                    }
                 }
 
                 QueueEvent.CycleRepeat -> {
