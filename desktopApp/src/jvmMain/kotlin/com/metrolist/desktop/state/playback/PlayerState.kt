@@ -105,13 +105,14 @@ import com.metrolist.shared.playback.ffmpeg.isAudioOutputUnavailable
 import com.metrolist.shared.playback.findPlaybackHttpStatusCode
 import com.metrolist.shared.playback.hasSameStructure
 import com.metrolist.shared.playback.isAtPlaylistEnd
-import com.metrolist.shared.playback.isMixingTransition
 import com.metrolist.shared.playback.isRecommendationGeneratedQueueSource
 import com.metrolist.shared.playback.mixingPair
 import com.metrolist.shared.playback.nextOfflineQueueIndex
 import com.metrolist.shared.playback.observePlaybackCheckpoints
+import com.metrolist.shared.playback.pairMixId
 import com.metrolist.shared.playback.playbackAudioQuality
 import com.metrolist.shared.playback.playbackCrossfadeDurationMs
+import com.metrolist.shared.playback.queueMixId
 import com.metrolist.shared.playback.randomShuffleStartIndex
 import com.metrolist.shared.playback.shouldPlayAfterSongChange
 import com.metrolist.shared.playback.shouldSkipAfterPlaybackFailure
@@ -120,7 +121,6 @@ import com.metrolist.shared.playback.sponsorblock.observeSponsorBlockSkipping
 import com.metrolist.shared.playlist.PlaylistSave
 import com.metrolist.shared.scrobble.ScrobbleManager
 import com.metrolist.shared.settings.BlockedContent
-import com.metrolist.shared.settings.MixedPlaylists
 import com.metrolist.shared.settings.ResumeOnOpenMode
 import com.metrolist.shared.settings.Settings
 import com.metrolist.shared.state.GlobalYouTube
@@ -935,9 +935,7 @@ object PlayerState {
             episodeResumePosition = { song, duration -> podcastResumePosition(song, duration) ?: 0L },
             allowed = { !sleepTimerStopAfterCurrentSong && repeatMode != RepeatMode.ONE && !deviceConnect.isActive },
             mixingOriginFor = ::mixingOriginFor,
-            mixingPair = { from, to ->
-                mixingOrigin?.let { database.dao().mixingPair(it, from, to) }
-            },
+            mixingPair = { playlistId, from, to -> database.dao().mixingPair(playlistId, from, to) },
         )
     }
 
@@ -949,20 +947,19 @@ object PlayerState {
         }
     var shuffleEnabled by Settings.shared::shuffleEnabled
 
-    /** The playlist the queue started from when it was played in the playlist's own order; see [isMixingTransition]. */
+    /** The playlist the queue started from when it was played in the playlist's own order; see [pairMixId]. */
     var mixingOrigin: String? by mutableStateOf(null)
         private set
 
     private val mixedPlaylist by derivedStateOf {
-        mixingOrigin?.takeIf { Automix.isSupported && MixedPlaylists.isMixed(it) }
+        queueMixId(mixingOrigin)?.takeIf { Automix.isSupported }
     }
 
     internal val isMixingPlaylist get() = mixedPlaylist != null
 
     private fun mixingOriginFor(next: SongItem): String? =
-        mixingOrigin?.takeIf { origin ->
-            !ListenTogetherState.listenTogetherManager.isInRoom.value &&
-                isMixingTransition(origin, queue.shuffleEnabled.value, currentTrack, next) { it == mixedPlaylist }
+        pairMixId(mixingOrigin, queue.shuffleEnabled.value, currentTrack, next)?.takeIf {
+            Automix.isSupported && !ListenTogetherState.listenTogetherManager.isInRoom.value
         }
 
     private var localRepeatMode by mutableStateOf(RepeatMode.OFF)

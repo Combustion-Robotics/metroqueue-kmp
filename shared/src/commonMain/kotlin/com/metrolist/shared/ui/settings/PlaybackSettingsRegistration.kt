@@ -453,6 +453,12 @@ internal fun SettingsUiRegistryBuilder.registerPlaybackSettings(host: SharedSett
                     ),
                 )
                 info("mixSkipped", stringResource(Res.string.settings_mix_skipped), stringResource(Res.string.settings_mix_skipped_desc))
+                switch(
+                    id = "mixAnyQueue",
+                    title = stringResource(Res.string.settings_mix_any_queue),
+                    description = stringResource(Res.string.settings_mix_any_queue_desc),
+                    checked = settings.mixAnyQueue,
+                ) { settings.mixAnyQueue = it }
                 // Desktop networks are never reported as mobile data.
                 if (host.platform != SettingsPlatform.DESKTOP) {
                     switch(
