@@ -30,6 +30,8 @@ object DcMessageTypes {
     const val AUTH_RESULT = "auth_result"
     const val DEVICE_INFO = "device_info"
     const val PLAYBACK = "playback"
+    const val TV_SIGN_IN = "tv_sign_in"
+    const val TV_SIGN_IN_RESULT = "tv_sign_in_result"
     const val PING = "ping"
     const val PONG = "pong"
     const val BYE = "bye"
@@ -44,6 +46,8 @@ object DcMessageTypes {
             AUTH_RESULT,
             DEVICE_INFO,
             PLAYBACK,
+            TV_SIGN_IN,
+            TV_SIGN_IN_RESULT,
             PING,
             PONG,
             BYE,
@@ -85,6 +89,8 @@ data class IdentityPayload(
     val resolved: Boolean,
     val hasPair: Boolean,
     val supportsCodePairing: Boolean = false,
+    /** A signed-out TV asks to pair with a signed-in device, or a signed-in device can pair with such a TV. */
+    val pairsSignedOutTv: Boolean = false,
 )
 
 @Serializable
@@ -172,6 +178,8 @@ fun decodePayload(
         DcMessageTypes.AUTH_RESULT -> DcJson.decodeFromString<AuthResultPayload>(json)
         DcMessageTypes.DEVICE_INFO -> DcJson.decodeFromString<DeviceInfoPayload>(json)
         DcMessageTypes.PLAYBACK -> DcJson.decodeFromString<PlaybackChunkPayload>(json)
+        DcMessageTypes.TV_SIGN_IN -> DcJson.decodeFromString<TvSignInPayload>(json)
+        DcMessageTypes.TV_SIGN_IN_RESULT -> DcJson.decodeFromString<TvSignInResultPayload>(json)
         DcMessageTypes.PING -> DcJson.decodeFromString<PingPayload>(json)
         DcMessageTypes.PONG -> DcJson.decodeFromString<PongPayload>(json)
         DcMessageTypes.BYE -> DcJson.decodeFromString<ByePayload>(json)

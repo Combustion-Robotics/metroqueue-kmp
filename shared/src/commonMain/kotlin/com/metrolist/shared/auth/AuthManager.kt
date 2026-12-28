@@ -289,6 +289,14 @@ class AuthManager {
         return accounts
     }
 
+    /** Returns the account of a login that is not saved on this device, or null when YouTube rejects the login. */
+    internal suspend fun fetchAccountInfo(
+        cookie: String,
+        visitorData: String,
+        dataSyncId: String,
+        authUser: String,
+    ): AccountInfo? = candidateRepository(cookie, visitorData, dataSyncId, authUser).getAccountInfo(publishExpiredSessionNotice = false)
+
     suspend fun validateAndSaveCredentials(
         cookie: String,
         visitorData: String,

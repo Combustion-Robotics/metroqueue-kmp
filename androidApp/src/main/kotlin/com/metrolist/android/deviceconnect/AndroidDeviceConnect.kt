@@ -12,7 +12,9 @@ import android.content.pm.PackageManager
 import android.os.Build
 import androidx.core.content.ContextCompat
 import androidx.media3.common.Player
+import com.metrolist.android.App
 import com.metrolist.android.listentogether.AndroidListenTogetherManager
+import com.metrolist.android.utils.isAndroidTv
 import com.metrolist.shared.deviceconnect.DcPlaybackAction
 import com.metrolist.shared.deviceconnect.DcPlaybackCommand
 import com.metrolist.shared.deviceconnect.DcPlaybackSnapshot
@@ -24,7 +26,11 @@ import com.metrolist.shared.model.SongItem
 import com.metrolist.shared.playback.MusicQueueSnapshot
 
 object AndroidDeviceConnect {
-    val manager = DeviceConnectManager(localDeviceType = DeviceConnectDeviceType.ANDROID_PHONE)
+    val manager =
+        DeviceConnectManager(
+            localDeviceType =
+                if (App.instance.isAndroidTv()) DeviceConnectDeviceType.ANDROID_TV else DeviceConnectDeviceType.ANDROID_PHONE,
+        )
 
     fun intercept(
         command: DcPlaybackCommand,

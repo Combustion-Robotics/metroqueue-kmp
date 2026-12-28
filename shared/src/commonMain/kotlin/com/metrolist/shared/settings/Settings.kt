@@ -268,6 +268,7 @@ import com.metrolist.shared.constants.TealPdsUrlKey
 import com.metrolist.shared.constants.TealUseNowPlayingKey
 import com.metrolist.shared.constants.TempoPitchPresetsJsonKey
 import com.metrolist.shared.constants.TokenLoginWarningDismissedKey
+import com.metrolist.shared.constants.TvSetupCompleteKey
 import com.metrolist.shared.constants.UpdateInstallMethodKey
 import com.metrolist.shared.constants.UseLegacyShuffleKey
 import com.metrolist.shared.constants.VarispeedKey
@@ -940,6 +941,7 @@ class Settings(
     var deviceConnectPairedDevices by preference("")
     var deviceConnectDefaultDeviceId by preference(DeviceConnectDefaultDeviceIdKey, "")
     var deviceConnectServerPort by preference(DeviceConnectServerPortKey, 0)
+    var tvSetupComplete by preference(TvSetupCompleteKey, false)
     var sendspinCredentials by preference(SendspinCredentialsKey, "")
 
     var remoteApiEnabled by preference(RemoteApiEnabledKey, false)
@@ -1687,6 +1689,7 @@ class Settings(
                     IosCustomFontNameKey,
                     IosCustomFontRevisionKey,
                     "deviceConnectEnabled",
+                    TvSetupCompleteKey,
                     DeviceConnectExperimentalEnabledKey,
                     RemoteApiEnabledKey,
                     RemoteApiMcpEnabledKey,

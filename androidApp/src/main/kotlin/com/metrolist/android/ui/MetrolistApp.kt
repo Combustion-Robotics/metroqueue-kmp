@@ -213,6 +213,7 @@ import com.metrolist.android.ui.screens.RecognitionHistoryScreen
 import com.metrolist.android.ui.screens.RecognitionScreen
 import com.metrolist.android.ui.screens.SearchScreen
 import com.metrolist.android.ui.screens.SettingsScreen
+import com.metrolist.android.ui.screens.TvSetupSheet
 import com.metrolist.android.ui.screens.openRecognition
 import com.metrolist.android.ui.screens.settings.AndroidAboutScreen
 import com.metrolist.android.ui.screens.settings.AndroidAutoScreen
@@ -233,6 +234,7 @@ import com.metrolist.android.ui.screens.settings.StorageSettingsScreen
 import com.metrolist.android.ui.screens.settings.UpdateDetailsScreen
 import com.metrolist.android.ui.screens.settings.UpdatesScreen
 import com.metrolist.android.ui.theme.MetrolistTheme
+import com.metrolist.android.ui.tv.TvSetup
 import com.metrolist.android.ui.utils.appBarScrollBehavior
 import com.metrolist.android.ui.utils.resetHeightOffset
 import com.metrolist.android.update.AppUpdateManager
@@ -1055,6 +1057,8 @@ fun MetrolistApp(
                 val accountName = authManager.accountName
                 val accountThumbnail = authManager.accountThumbnail
                 var showAccountMenu by remember { mutableStateOf(false) }
+                var showTvSetup by remember { mutableStateOf(false) }
+                if (showTvSetup) TvSetupSheet(onDismissRequest = { showTvSetup = false })
                 val updatePending = stringResource(Res.string.update_pending)
                 Box {
                     IconButton(
@@ -1082,7 +1086,8 @@ fun MetrolistApp(
                     if (showAccountMenu) {
                         AccountMenu(
                             onClose = { showAccountMenu = false },
-                            onNavigateToLogin = { navigator.navigate(Screen.Login) },
+                            onNavigateToLogin = { if (isAndroidTv) TvSetup.reopen(context) else navigator.navigate(Screen.Login) },
+                            onSetUpTv = { showTvSetup = true }.takeUnless { isAndroidTv },
                             onNavigateToTokenLogin = { navigator.navigate(Screen.TokenLogin) },
                             onNavigateToSwitchChannel = {
                                 navigator.navigate(Screen.SwitchChannel)
@@ -1093,6 +1098,7 @@ fun MetrolistApp(
                             onLogout = {
                                 coroutineScope.launch {
                                     authManager.clearAllCredentials()
+                                    Settings.shared.tvSetupComplete = false
                                     context.packageManager
                                         .getLaunchIntentForPackage(context.packageName)
                                         ?.apply {

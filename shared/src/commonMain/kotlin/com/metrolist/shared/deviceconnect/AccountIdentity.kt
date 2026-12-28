@@ -43,10 +43,10 @@ object AccountIdentity {
         }
     }
 
-    private fun derive(
+    internal fun derive(
         cookie: String,
         rawDataSyncId: String,
-        credentialsPending: Boolean,
+        credentialsPending: Boolean = false,
     ): AccountIdentitySnapshot {
         if (credentialsPending) {
             return AccountIdentitySnapshot(
