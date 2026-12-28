@@ -94,6 +94,14 @@ Normalize personal sync IDs `||account-id` to `account-id` and channel IDs `chan
 
 Login retains a valid identity extracted from the WebView. If it is missing, account discovery may recover the identity from exactly one account; multiple accounts require selection. Cookie-only sign-in and restored sessions may also recover the API's selected account. Windows uses the helper credentials for discovery before validating and saving the selected account. An empty selectable list after helper login may reuse its validated identity.
 
+### Signed-out TV
+
+A device without an account normally pairs only with other devices without one. A signed-out TV can also pair with a signed-in device when both send `pairsSignedOutTv` in their identity and both support code pairing. The code that the user compares on both screens authorizes this pair. Older peers omit the field and keep reporting an account mismatch.
+
+On such a link, the signed-in device can send `tv_sign_in` with its login after the user confirms it. The TV accepts it only while its set-up page is open and checks the login with YouTube. It then moves the pair to the new account, answers with `tv_sign_in_result`, saves the login and ends the session. The devices reconnect as a pair with the same account. Send these messages only on this kind of link, because older peers close the connection on unknown types.
+
+### Unresolved identities
+
 Unresolved account IDs cannot pair. Exchange the `resolved` flag without an account proof so peers can show identity recovery instead of a false account mismatch. Obtain fresh account identity by signing in and selecting the same channel. Never guess a channel or allow unresolved identities. Genuine mismatches stay blocked.
 
 ## Opt-in network tests
