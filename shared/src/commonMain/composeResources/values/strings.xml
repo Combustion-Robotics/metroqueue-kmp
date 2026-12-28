@@ -2077,12 +2077,55 @@
     <string name="device_connect_forget_message">This device must be paired again before it can reconnect.</string>
     <string name="device_connect_offline">Offline</string>
     <string name="device_connect_device_type_android_phone">Android phone</string>
+    <string name="device_connect_device_type_android_tv">TV</string>
     <string name="device_connect_device_type_desktop">Desktop</string>
     <string name="device_connect_device_type_android_auto">Android Auto</string>
     <string name="device_connect_device_type_wear_os">Wear OS</string>
     <string name="device_connect_device_type_ios">iOS</string>
     <string name="device_connect_device_type_unknown">Unknown device</string>
     <string name="device_connect_device_type_and_model">%1$s · %2$s</string>
+    <!-- Translators: Entry in the account menu of the phone app. It opens a page that connects a TV with this app and signs it in. -->
+    <string name="tv_setup_menu">Set up TV</string>
+    <!-- Translators: Button next to a TV on the phone. It starts the connection to that TV. -->
+    <string name="tv_setup_start">Set up</string>
+    <!-- Translators: Shown on the phone while it looks for a TV. -->
+    <string name="tv_setup_searching">Open Metrolist on the TV. The TV and this phone must be on the same Wi-Fi.</string>
+    <!-- Translators: Shown on the phone when nobody is signed in there. -->
+    <string name="tv_setup_phone_signed_out">Sign in on this phone first. Then this phone can sign the TV in.</string>
+    <!-- Translators: Button on the phone that sends the login to the TV. -->
+    <string name="tv_setup_sign_in">Sign in the TV</string>
+    <!-- Translators: Shown on the phone above the "Sign in the TV" button. %1$s is the name of the TV; %2$s is the name of the account. -->
+    <string name="tv_setup_sign_in_message">Sign in %1$s as %2$s? The login is sent encrypted and stays on the TV until you sign out there. Only do this on your own TV.</string>
+    <!-- Translators: Shown on the phone and the TV while the TV checks the login. -->
+    <string name="tv_setup_signing_in">Signing in the TV…</string>
+    <!-- Translators: Shown on the phone when the TV is connected and signed in. -->
+    <string name="tv_setup_ready">Ready. The TV is connected and signed in.</string>
+    <!-- Translators: Shown on the phone and the TV when the TV could not sign in. -->
+    <string name="tv_setup_failed">The TV could not sign in. Keep the set-up page open on the TV and try again.</string>
+    <!-- Translators: Shown on the phone when a TV that was set up earlier cannot be reached. -->
+    <string name="tv_setup_offline">Open Metrolist on the TV</string>
+    <!-- Translators: Large title on the TV when the app opens there for the first time. -->
+    <string name="tv_setup_title">Set up with your phone</string>
+    <!-- Translators: First step on the TV. -->
+    <string name="tv_setup_step_open">Open Metrolist on your phone, on the same Wi-Fi.</string>
+    <!-- Translators: Second step on the TV. "Set up TV" is the text of the entry tv_setup_menu. -->
+    <string name="tv_setup_step_menu">Tap your profile picture, then “Set up TV”, and choose this TV.</string>
+    <!-- Translators: Third step on the TV. -->
+    <string name="tv_setup_step_code">Check that both screens show the same code, then approve on both.</string>
+    <!-- Translators: Button on the TV that opens the sign-in page of the TV. -->
+    <string name="tv_setup_sign_in_here">Sign in on the TV instead</string>
+    <!-- Translators: Button on the TV that skips the sign-in. -->
+    <string name="tv_setup_without_account">Use without account</string>
+    <!-- Translators: Shown on the TV before the phone connects. %1$s is the name of the TV. -->
+    <string name="tv_setup_waiting">This TV is called %1$s. Waiting for your phone…</string>
+    <!-- Translators: Shown on the TV above the pairing code. -->
+    <string name="tv_setup_code_title">Code on both screens</string>
+    <!-- Translators: Shown on the TV after the phone connected. %1$s is the name of the phone. -->
+    <string name="tv_setup_confirm_on_phone">Connected to %1$s. Now confirm the sign-in on your phone.</string>
+    <!-- Translators: Name of the Android notification category for the notification that keeps the TV reachable for the phone. -->
+    <string name="tv_link_channel">Phone connection</string>
+    <!-- Translators: Notification on the TV while the app stays reachable for the phone in the background. -->
+    <string name="tv_link_active">Your phone can play music on this TV</string>
     <string name="device_connect_picker_title">Connect to a device</string>
     <string name="device_connect_available">Available</string>
     <string name="device_connect_server_port_label">Fixed server port</string>

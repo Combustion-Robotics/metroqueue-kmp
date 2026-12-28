@@ -67,6 +67,9 @@ import com.metrolist.android.ui.MetrolistApp
 import com.metrolist.android.ui.screens.settings.DiscordLoginFlow
 import com.metrolist.android.ui.theme.MetrolistTheme
 import com.metrolist.android.ui.toIncomingDestination
+import com.metrolist.android.ui.tv.KeepTvLink
+import com.metrolist.android.ui.tv.TvSetup
+import com.metrolist.android.ui.tv.TvSetupScreen
 import com.metrolist.android.utils.CrashHandler
 import com.metrolist.android.utils.isAndroidTv
 import com.metrolist.innertubex.extraction.TokenProvider
@@ -292,6 +295,7 @@ class MainActivity : ComponentActivity() {
     }
 
     private fun showContent() {
+        TvSetup.prepare(this)
         if (navigationRestoration.shouldResetLibraryFilter(Settings.shared.defaultOpenTab)) {
             Settings.shared.libraryFilter = LibraryFilterType.DEFAULT
         }
@@ -343,8 +347,22 @@ class MainActivity : ComponentActivity() {
             ) {
                 val app = application as App
                 var onboardingComplete by remember { mutableStateOf(app.onboardingManager.isComplete) }
+                var tvSetupNeeded by remember { mutableStateOf(TvSetup.isNeeded(this@MainActivity)) }
+                KeepTvLink()
                 Box(Modifier.fillMaxSize().onGloballyPositioned { startupPresentation.contentLaidOut = true }) {
-                    if (onboardingComplete) {
+                    if (tvSetupNeeded) {
+                        CompositionLocalProvider(LocalIsTv provides true) {
+                            MetrolistTheme {
+                                TvSetupScreen(
+                                    onComplete = { signInHere ->
+                                        TvSetup.complete()
+                                        if (signInHere) incomingIntentState.value = Intent(ACTION_LOGIN)
+                                        tvSetupNeeded = false
+                                    },
+                                )
+                            }
+                        }
+                    } else if (onboardingComplete) {
                         MetrolistApp(
                             navigationSaveKey = navigationRestoration.saveKey,
                             incomingIntent = incomingIntentState.value,

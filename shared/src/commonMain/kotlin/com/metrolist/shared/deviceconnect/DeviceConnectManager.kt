@@ -47,6 +47,7 @@ import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.flow
+import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.Mutex
@@ -114,6 +115,8 @@ class DeviceConnectManager
             val model: String = "",
             val serviceName: String = "",
             val deviceType: DeviceConnectDeviceType = DeviceConnectDeviceType.UNKNOWN,
+            /** A connected TV without an account that this signed-in device can sign in. */
+            val isSignedOutTv: Boolean = false,
         )
 
         data class PairingRequest(
@@ -157,6 +160,14 @@ class DeviceConnectManager
         val state: StateFlow<State> = _state.asStateFlow()
 
         @Volatile private var context: Any? = null
+
+        /** Signs this TV in with the login that a paired device sends. Without it, the TV refuses the login. */
+        @Volatile var tvSignInHandler: TvSignInHandler? = null
+
+        private val _tvSignIns = MutableStateFlow<Map<String, TvSignInState>>(emptyMap())
+
+        /** The sign-ins that this device sent to TVs, by device ID. */
+        val tvSignIns: StateFlow<Map<String, TvSignInState>> = _tvSignIns.asStateFlow()
 
         private var server: LocalDeviceServer? = null
 
@@ -503,6 +514,27 @@ class DeviceConnectManager
             return session.queuePlayback(message)
         }
 
+        /** Sends this device's login to a connected TV without an account and waits for its answer. */
+        fun signInTv(
+            deviceId: String,
+            login: TvSignInPayload,
+        ) {
+            scope.launch {
+                val session =
+                    stateMutex.withLock {
+                        connections.values.firstOrNull { it.device.id == deviceId && it.device.state == PeerState.CONNECTED && !it.closing }
+                    }
+                _tvSignIns.update { it + (deviceId to TvSignInState.SENDING) }
+                val accepted = session?.signInTv(login) ?: false
+                _tvSignIns.update { it + (deviceId to if (accepted) TvSignInState.DONE else TvSignInState.FAILED) }
+                if (accepted) {
+                    // The TV ends the session to come back with the account. Discovery alone would find it much later.
+                    withTimeoutOrNull(HANDSHAKE_TIMEOUT.milliseconds) { session?.awaitClosed() }
+                    autoConnect(deviceId)
+                }
+            }
+        }
+
         fun approvePairing(requestId: String) {
             scope.launch {
                 pairingSessionFor(requestId)?.approvePairing()
@@ -804,6 +836,7 @@ class DeviceConnectManager
                                     stored = paired?.deviceType ?: DeviceConnectDeviceType.UNKNOWN,
                                     advertised = device.deviceType,
                                 ),
+                            isSignedOutTv = existing?.isSignedOutTv == true,
                         )
                     shouldAutoConnect = paired != null
                     rebuildPeers()
@@ -1284,6 +1317,13 @@ class DeviceConnectManager
                 return sendPlayback(bytes)
             }
 
+            // One device is a signed-out TV and the other is signed in.
+            @Volatile private var isSignedOutTvPair = false
+
+            @Volatile private var tvSignInResult: CompletableDeferred<Boolean>? = null
+
+            @Volatile private var isSigningIn = false
+
             private val pairingMutex = Mutex()
             private var outSeq = 0L
             private var lastInSeq = -1L
@@ -1494,6 +1534,14 @@ class DeviceConnectManager
                         onPlaybackChunk(payload)
                     }
 
+                    is TvSignInPayload -> {
+                        onTvSignIn(payload)
+                    }
+
+                    is TvSignInResultPayload -> {
+                        onTvSignInResult(payload)
+                    }
+
                     is PingPayload -> {
                         onPing(payload)
                     }
@@ -1689,6 +1737,7 @@ class DeviceConnectManager
                         resolved = identity.resolved,
                         hasPair = localHasPair,
                         supportsCodePairing = supportsCodePairing,
+                        pairsSignedOutTv = !identity.anonymous || info.deviceType == DeviceConnectDeviceType.ANDROID_TV.wireName,
                     )
                 localIdentity = payload
                 sendEncrypted(DcMessageTypes.IDENTITY, payload)
@@ -1717,6 +1766,8 @@ class DeviceConnectManager
                 val sameMode = payload.anonymous == identity.anonymous
                 val sameFingerprint = payload.fingerprint == identity.fingerprint
                 val codePairing = local.supportsCodePairing && payload.supportsCodePairing
+                // The code that the user compares authorizes the pair, so a TV without an account does not weaken it.
+                isSignedOutTvPair = codePairing && !sameMode && local.pairsSignedOutTv && payload.pairsSignedOutTv
                 val proofValid =
                     if (codePairing) {
                         identity.resolved && payload.resolved
@@ -1734,7 +1785,8 @@ class DeviceConnectManager
                                 transcriptHash = transcript,
                             )
                     }
-                if (!sameMode || !sameFingerprint || !proofValid) {
+                val sameAccount = sameMode && sameFingerprint
+                if (!(sameAccount || isSignedOutTvPair) || !proofValid) {
                     logWarn("$logTag account mismatch; pairing was rejected.")
                     notifyPeerState(peer.deviceId, device.name, PeerState.ACCOUNT_MISMATCH)
                     rejectAndClose(REJECT_ACCOUNT_MISMATCH)
@@ -2201,6 +2253,64 @@ class DeviceConnectManager
                 }
             }
 
+            suspend fun signInTv(login: TvSignInPayload): Boolean {
+                if (!isSignedOutTvPair || identity.anonymous) return false
+                val result = CompletableDeferred<Boolean>()
+                tvSignInResult = result
+                return try {
+                    sendPostAuthEncrypted(DcMessageTypes.TV_SIGN_IN, login) &&
+                        withTimeoutOrNull(TV_SIGN_IN_TIMEOUT.milliseconds) { result.await() } == true
+                } catch (error: Exception) {
+                    if (error is CancellationException) throw error
+                    false
+                }
+            }
+
+            private fun onTvSignInResult(payload: TvSignInResultPayload) {
+                tvSignInResult?.complete(payload.accepted) ?: protocolViolation("unexpected TV sign-in result")
+            }
+
+            private fun onTvSignIn(login: TvSignInPayload) {
+                if (!isSignedOutTvPair || !identity.anonymous || isSigningIn) {
+                    protocolViolation("unexpected TV sign-in")
+                    return
+                }
+                isSigningIn = true
+                // The check of the login uses the network, so it must not block the messages of this session.
+                scope.launch {
+                    var answered = false
+
+                    suspend fun answer(accepted: Boolean) {
+                        answered = true
+                        val _ = runCatching { sendEncrypted(DcMessageTypes.TV_SIGN_IN_RESULT, TvSignInResultPayload(accepted)) }
+                    }
+                    try {
+                        // Saving the login changes the account, which ends this session, so the pair and the answer go first.
+                        tvSignInHandler?.signIn(login) {
+                            movePairTo(login.identity)
+                            answer(accepted = true)
+                        }
+                        refreshAccountIdentity()
+                    } catch (error: Exception) {
+                        if (error is CancellationException) throw error
+                        logWarn("$logTag TV sign-in failed type=${error::class.simpleName}.")
+                    } finally {
+                        isSigningIn = false
+                    }
+                    if (!answered) answer(accepted = false)
+                }
+            }
+
+            /** Pairs belong to an account, so a pair made without one moves to the account that signs in. */
+            private suspend fun movePairTo(signedIn: AccountIdentitySnapshot) {
+                val peerId = peerHello?.deviceId ?: return
+                val secret = checkNotNull(if (localPairCommitted) pairSecret else savedPair?.secret) { "missing pair secret" }
+                pairStoreMutex.withLock {
+                    pairStore.save(peerId, device.name, device.model, signedIn, secret, device.deviceType)
+                    pairStore.forget(peerId, identity)
+                }
+            }
+
             private suspend fun onPing(payload: PingPayload) {
                 sendPostAuthEncrypted(DcMessageTypes.PONG, PongPayload(payload.t))
             }
@@ -2324,6 +2434,7 @@ class DeviceConnectManager
                 playbackOutbox.close()
                 playbackTimeoutJob?.cancel()
                 playbackReceiveMutex.withLock { playbackAssembler.clear() }
+                tvSignInResult?.complete(false)
                 pairingMutex.withLock { rollbackUnconfirmedPair() }
                 logInfo("$logTag session closed.")
                 val id = device.id
@@ -2479,6 +2590,7 @@ class DeviceConnectManager
                                 safeModel,
                                 serviceName,
                                 safeType,
+                                isSignedOutTv = state == PeerState.CONNECTED && isSignedOutTvPair && !identity.anonymous,
                             )
                         rebuildPeers()
                         if (state != PeerState.CONNECTED) {
@@ -2725,6 +2837,7 @@ class DeviceConnectManager
             private const val AUTO_CONNECT_YIELD = 2_000L
             private const val HEARTBEAT_TIMEOUT = 20_000L
             private const val HANDSHAKE_TIMEOUT = 10_000L
+            private const val TV_SIGN_IN_TIMEOUT = 60_000L
             private const val PROOF_IDENTITY = "identity"
             private const val PROOF_RECONNECT = "reconnect"
             private const val PROOF_PAIR_REQUEST = "pair-request"

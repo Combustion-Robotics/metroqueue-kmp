@@ -13,6 +13,7 @@ import com.metrolist.shared.generated.resources.Res
 import com.metrolist.shared.generated.resources.device_connect_device_type_and_model
 import com.metrolist.shared.generated.resources.device_connect_device_type_android_auto
 import com.metrolist.shared.generated.resources.device_connect_device_type_android_phone
+import com.metrolist.shared.generated.resources.device_connect_device_type_android_tv
 import com.metrolist.shared.generated.resources.device_connect_device_type_desktop
 import com.metrolist.shared.generated.resources.device_connect_device_type_ios
 import com.metrolist.shared.generated.resources.device_connect_device_type_unknown
@@ -35,6 +36,7 @@ fun deviceConnectDeviceMetadata(
         stringResource(
             when (deviceType) {
                 DeviceConnectDeviceType.ANDROID_PHONE -> Res.string.device_connect_device_type_android_phone
+                DeviceConnectDeviceType.ANDROID_TV -> Res.string.device_connect_device_type_android_tv
                 DeviceConnectDeviceType.DESKTOP -> Res.string.device_connect_device_type_desktop
                 DeviceConnectDeviceType.ANDROID_AUTO -> Res.string.device_connect_device_type_android_auto
                 DeviceConnectDeviceType.WEAR_OS -> Res.string.device_connect_device_type_wear_os

@@ -68,6 +68,7 @@ import com.metrolist.android.constants.MediaSessionConstants
 import com.metrolist.android.data.PlayHistoryRepository
 import com.metrolist.android.deviceconnect.AndroidDeviceConnect
 import com.metrolist.android.deviceconnect.DeviceConnectMediaRouter
+import com.metrolist.android.deviceconnect.TvLinkService
 import com.metrolist.android.listentogether.AndroidListenTogetherManager
 import com.metrolist.android.models.PersistPlayerState
 import com.metrolist.android.models.PlaybackPersistenceWriter
@@ -940,7 +941,7 @@ class MusicService :
                     AndroidDeviceConnect.manager.state,
                     AndroidListenTogetherManager.playbackRequired,
                 ) { requested, loading, cast, devices, room ->
-                    requested || loading || cast.isConnected || room ||
+                    requested || loading || cast.isConnected || room || TvLinkService.isRunning ||
                         devices.peers.any { it.state == DeviceConnectManager.PeerState.CONNECTED }
                 }.stateIn(this)
             playbackServiceRequired = playbackRequired

@@ -1260,6 +1260,59 @@ class DeviceConnectManagerIntegrationTest {
         }
 
     @Test
+    fun signedOutTvTakesTheLoginOfAPairedDeviceAndReconnectsWithTheAccount() =
+        runBlocking {
+            val login = TvSignInPayload("SAPISID=credential", "visitor", "account", "0")
+            var tvIdentity = anonymousIdentity()
+            val phone = manager(Settings(MapSettings()), { login.identity }, LEFT_INFO)
+            val tvInfo = RIGHT_INFO.copy(deviceType = DeviceConnectDeviceType.ANDROID_TV.wireName)
+            val tv = manager(Settings(MapSettings()), { tvIdentity }, tvInfo)
+            try {
+                val link = connect(phone, tv)
+                val phoneRequest = phone.awaitPairingRequest(RIGHT_ID, requiresApproval = true)
+                val tvRequest = tv.awaitPairingRequest(LEFT_ID, requiresApproval = true)
+                assertEquals(phoneRequest.sas, tvRequest.sas)
+                phone.approvePairing(phoneRequest.requestId)
+                tv.approvePairing(tvRequest.requestId)
+                phone.awaitConnectedAndPaired(RIGHT_ID)
+                tv.awaitConnectedAndPaired(LEFT_ID)
+                phone.awaitState { state -> state.peers.any { it.id == RIGHT_ID && it.isSignedOutTv } }
+
+                // A TV that does not show its set-up page refuses the login and stays connected.
+                phone.signInTv(RIGHT_ID, login)
+                withTimeout(TEST_TIMEOUT_MS.milliseconds) { phone.tvSignIns.first { it[RIGHT_ID] == TvSignInState.FAILED } }
+                assertTrue(phone.isConnectedTo(RIGHT_ID))
+
+                tv.tvSignInHandler =
+                    TvSignInHandler { received, beforeSave ->
+                        assertEquals("SAPISID=credential", received.cookie)
+                        beforeSave()
+                        tvIdentity = received.identity
+                    }
+                phone.signInTv(RIGHT_ID, login)
+                withTimeout(TEST_TIMEOUT_MS.milliseconds) { phone.tvSignIns.first { it[RIGHT_ID] == TvSignInState.DONE } }
+                link.awaitClosed()
+                phone.awaitSessionClosed(RIGHT_ID)
+                tv.awaitSessionClosed(LEFT_ID)
+
+                connect(phone, tv)
+                phone.awaitConnectedAndPaired(RIGHT_ID)
+                tv.awaitConnectedAndPaired(LEFT_ID)
+                assertTrue(
+                    phone.state.value.pairingRequests
+                        .isEmpty(),
+                )
+                assertFalse(
+                    phone.state.value.peers
+                        .single { it.id == RIGHT_ID }
+                        .isSignedOutTv,
+                )
+            } finally {
+                release(phone, tv)
+            }
+        }
+
+    @Test
     fun newPairingRejectsDifferentAndMixedAccountStates() =
         runBlocking {
             val cases =

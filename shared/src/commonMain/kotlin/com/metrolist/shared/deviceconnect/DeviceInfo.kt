@@ -15,6 +15,7 @@ enum class DeviceConnectDeviceType(
     val wireName: String,
 ) {
     ANDROID_PHONE("android_phone"),
+    ANDROID_TV("android_tv"),
     DESKTOP("desktop"),
     ANDROID_AUTO("android_auto"),
     WEAR_OS("wear_os"),

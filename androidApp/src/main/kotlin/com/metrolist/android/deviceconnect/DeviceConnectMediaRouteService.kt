@@ -137,6 +137,7 @@ class DeviceConnectMediaRouteService : MediaRoute2ProviderService() {
     private fun DeviceConnectDeviceType.toRouteType(): Int =
         when (this) {
             DeviceConnectDeviceType.ANDROID_PHONE, DeviceConnectDeviceType.IOS -> MediaRoute2Info.TYPE_REMOTE_SMARTPHONE
+            DeviceConnectDeviceType.ANDROID_TV -> MediaRoute2Info.TYPE_REMOTE_TV
             DeviceConnectDeviceType.DESKTOP -> MediaRoute2Info.TYPE_REMOTE_COMPUTER
             DeviceConnectDeviceType.ANDROID_AUTO -> MediaRoute2Info.TYPE_REMOTE_CAR
             DeviceConnectDeviceType.WEAR_OS -> MediaRoute2Info.TYPE_REMOTE_SMARTWATCH
