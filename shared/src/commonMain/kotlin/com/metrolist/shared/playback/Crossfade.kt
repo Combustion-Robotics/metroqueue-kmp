@@ -1,6 +1,7 @@
 package com.metrolist.shared.playback
 
 import com.metrolist.shared.model.SongItem
+import com.metrolist.shared.model.isPodcast
 import com.metrolist.shared.settings.LoudnessLevel
 import com.metrolist.shared.settings.Settings
 import com.metrolist.shared.youtube.playback.PlaybackResource
@@ -137,6 +138,18 @@ fun playbackCrossfadeDurationMs(
     if (!enabled || (preserveSameAlbumGapless && sameAlbum)) return 0L
     return minOf(configuredDurationMs.coerceIn(0L, 15_000L), outgoingDurationMs.coerceAtLeast(0L), incomingDurationMs.coerceAtLeast(0L))
 }
+
+/** How long both songs overlap after a skip. Shorter than most crossfades, so the skip still feels immediate. */
+const val PLAYBACK_CROSSFADE_ON_SKIP_MS = 1_000L
+
+/** Whether Next fades from [outgoing] to [incoming] once the incoming song is prepared. */
+fun crossfadesOnSkip(
+    outgoing: SongItem?,
+    incoming: SongItem?,
+): Boolean =
+    Settings.shared.crossfadeEnabled && Settings.shared.crossfadeOnSkip &&
+        outgoing != null && !outgoing.isPodcast && incoming != null && !incoming.isPodcast &&
+        !(Settings.shared.crossfadeGapless && songsShareAlbum(outgoing, incoming))
 
 fun playbackCrossfadeGains(progress: Float): Pair<Float, Float> {
     if (!progress.isFinite() || progress <= 0f) return 1f to 0f

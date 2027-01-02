@@ -98,6 +98,7 @@ import com.metrolist.shared.playback.VideoPlayerStats
 import com.metrolist.shared.playback.asManuallyAddedQueueItem
 import com.metrolist.shared.playback.audioQualityOf
 import com.metrolist.shared.playback.automix.Automix
+import com.metrolist.shared.playback.crossfadesOnSkip
 import com.metrolist.shared.playback.enqueueOrStartQueue
 import com.metrolist.shared.playback.enqueueSongs
 import com.metrolist.shared.playback.ffmpeg.DirectPlaybackCache
@@ -2633,7 +2634,7 @@ object PlayerState {
                 snapshotFlow {
                     Triple(
                         Triple(crossfadeEnabled, crossfadeDuration, mixedPlaylist),
-                        Settings.shared.crossfadeGapless to repeatMode,
+                        Triple(Settings.shared.crossfadeGapless, Settings.shared.crossfadeOnSkip, repeatMode),
                         Triple(sleepTimerStopAfterCurrentSong, sleepTimerFadeOut, deviceConnect.isActive),
                     )
                 },
@@ -2671,9 +2672,10 @@ object PlayerState {
                             0L
                         }
                     player.setTransitionSampling(player.currentPlaybackInstanceId, threshold, threshold + TRANSITION_PREPARATION_LEAD_MS)
-                    // A mix renders ahead, so it takes the next song as soon as this one is underway.
+                    // A mix renders ahead and a skip can come at any time, so both take the next song as soon as this one is underway.
+                    val prepareEarly = origin != null || crossfadesOnSkip(currentTrack, next)
                     val leadThreshold =
-                        if (origin != null) Long.MAX_VALUE else threshold + TRANSITION_PREPARATION_LEAD_MS
+                        if (prepareEarly) Long.MAX_VALUE else threshold + TRANSITION_PREPARATION_LEAD_MS
                     player.currentPosition.collect { pos ->
                         if (transitions.isCrossfading) return@collect
                         val remaining = desktopRemainingOutputMs(pos, dur, speed)

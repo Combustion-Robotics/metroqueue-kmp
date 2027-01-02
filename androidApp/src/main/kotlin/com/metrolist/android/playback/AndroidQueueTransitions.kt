@@ -13,6 +13,7 @@ import com.metrolist.shared.model.isPodcast
 import com.metrolist.shared.model.isVideoSong
 import com.metrolist.shared.playback.MixingPair
 import com.metrolist.shared.playback.MixingTransitionChanges
+import com.metrolist.shared.playback.PLAYBACK_CROSSFADE_ON_SKIP_MS
 import com.metrolist.shared.playback.PLAYBACK_FORWARD_PRE_CACHE_COUNT
 import com.metrolist.shared.playback.PLAYBACK_PRE_CACHE_DELAY_MS
 import com.metrolist.shared.playback.PlaybackCrossfadeController
@@ -22,6 +23,7 @@ import com.metrolist.shared.playback.audioQualityOf
 import com.metrolist.shared.playback.automix.AUTOMIX_ARM_LEAD_MS
 import com.metrolist.shared.playback.automix.Automix
 import com.metrolist.shared.playback.automix.AutomixTransition
+import com.metrolist.shared.playback.crossfadesOnSkip
 import com.metrolist.shared.playback.ffmpeg.DirectPlaybackCache
 import com.metrolist.shared.playback.isMixingTransition
 import com.metrolist.shared.playback.normalizationGain
@@ -160,7 +162,10 @@ internal class AndroidQueueTransitions(
             if (automix != null && player.getRealtimePositionMs() < automix.transition.fadeStartMs) {
                 false
             } else {
-                consumePreloadedNext(player.currentPlaybackInstanceId)
+                consumePreloadedNext(
+                    player.currentPlaybackInstanceId,
+                    crossfade = crossfadesOnSkip(player.currentSong.value, nextTrackPreloadSong),
+                )
             }
         }
         player.skipDuringCrossfade = ::finishCrossfadeForSkip
@@ -1084,7 +1089,11 @@ internal class AndroidQueueTransitions(
         return player.startNextPlayback().also { if (!it) player.setNextVolume(0f) }
     }
 
-    fun consumePreloadedNext(completedPlaybackInstanceId: Long): Boolean {
+    /** With [crossfade] the playing song fades out under the next one, where the two have separate players. */
+    fun consumePreloadedNext(
+        completedPlaybackInstanceId: Long,
+        crossfade: Boolean = false,
+    ): Boolean {
         val token = nextTrackPreloadToken ?: return false
         val resource = nextTrackPreloadResource ?: return false
         if (!isPreloadedPlaybackModeCurrent() || nextTrackPreloadExpectedInstanceId != completedPlaybackInstanceId ||
@@ -1093,7 +1102,19 @@ internal class AndroidQueueTransitions(
             cancelNextTrackPreload()
             return false
         }
-        val swapped = player.swapToPreloadedQueueNext(token, resource, preloadedQueueSongForPromotion())
+        val swapped =
+            if (crossfade && player.canFadeOutAfterPromotion) {
+                val fadeMs = (PLAYBACK_CROSSFADE_ON_SKIP_MS * player.playbackSpeed.value).toLong()
+                player.swapToPreloadedQueueNext(
+                    token,
+                    resource,
+                    preloadedQueueSongForPromotion(),
+                    transitionGain = 0f,
+                    fadeOutEndPositionMs = player.getRealtimePositionMs() + fadeMs,
+                )
+            } else {
+                player.swapToPreloadedQueueNext(token, resource, preloadedQueueSongForPromotion())
+            }
         endAutomix("the handover failed".takeUnless { swapped })
         // A render still running is for a change that has now happened.
         nextTrackPreloadJob?.cancel()

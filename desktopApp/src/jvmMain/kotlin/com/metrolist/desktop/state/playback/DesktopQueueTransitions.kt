@@ -7,6 +7,7 @@ import com.metrolist.shared.playback.MixingPair
 import com.metrolist.shared.playback.MixingTransitionChanges
 import com.metrolist.shared.playback.MusicPlayer
 import com.metrolist.shared.playback.MusicQueue
+import com.metrolist.shared.playback.PLAYBACK_CROSSFADE_ON_SKIP_MS
 import com.metrolist.shared.playback.PlaybackCrossfadeController
 import com.metrolist.shared.playback.PlaybackCrossfadeSkip
 import com.metrolist.shared.playback.PlaybackCrossfadeState
@@ -14,6 +15,7 @@ import com.metrolist.shared.playback.automix.AUTOMIX_REPLACE_LEAD_MS
 import com.metrolist.shared.playback.automix.Automix
 import com.metrolist.shared.playback.automix.AutomixSources
 import com.metrolist.shared.playback.automix.AutomixTransition
+import com.metrolist.shared.playback.crossfadesOnSkip
 import com.metrolist.shared.playback.normalizationGain
 import com.metrolist.shared.playback.playbackCrossfadeGains
 import com.metrolist.shared.settings.MixedPlaylists
@@ -62,6 +64,7 @@ internal class DesktopQueueTransitions(
             pendingEofState.value = value
         }
     private var attemptedPreload: Triple<Long, Long, String?>? = null
+    private var attemptedFadeMs = 0L
     private var targetKey: Long? = null
     private var targetSongId: String? = null
     private var originalSong: SongItem? = null
@@ -180,12 +183,15 @@ internal class DesktopQueueTransitions(
         if (isCrossfading || !allowed() || !hasCurrentTarget() || queue.peekNext()?.isPodcast == true) return false
         // Before the mix starts, a skip plays the next song from its beginning rather than where the mix leaves it.
         if (armedAutomix?.let { player.currentPosition.value < it.fadeStartMs } == true) return false
-        return promotePreparedNext(player.currentPlaybackInstanceId, startPlaying, beforePromotion)
+        // A started mix already carries the incoming song, so fading it out would play that song twice.
+        val fadeOut = startPlaying && attemptedPreload?.third == null && crossfadesOnSkip(player.currentSong.value, preloadSong)
+        return promotePreparedNext(player.currentPlaybackInstanceId, startPlaying, fadeOut, beforePromotion)
     }
 
     private fun promotePreparedNext(
         instanceId: Long,
         startPlaying: Boolean? = null,
+        fadeOut: Boolean = false,
         beforePromotion: () -> Unit = {},
     ): Boolean {
         val token = preloadToken
@@ -208,7 +214,9 @@ internal class DesktopQueueTransitions(
                 player.swapToNext(
                     token,
                     resource,
+                    initialTransitionGain = if (fadeOut) 0f else 1f,
                     startPlaying = startPlaying,
+                    fadeOutDurationMs = PLAYBACK_CROSSFADE_ON_SKIP_MS.takeIf { fadeOut },
                     beforeResume = {
                         queue.getNext()
                         player.setCurrentSong(song)
@@ -269,12 +277,14 @@ internal class DesktopQueueTransitions(
         val target = state.entries.getOrNull(state.currentIndex + 1)?.takeIf { it.song == next } ?: return
         val instanceId = player.currentPlaybackInstanceId
         val attempt = Triple(instanceId, target.key, mixingOrigin)
-        if (attemptedPreload == attempt || mixingOrigin != mixingOriginFor(next)) return
+        // A song prepared early for a skip can outlive a change of the crossfade settings.
+        if ((attemptedPreload == attempt && attemptedFadeMs == fadeDurationMs) || mixingOrigin != mixingOriginFor(next)) return
         if (preloadJob != null) {
             if (isCrossfading || !player.releaseOutputHandoff(preserveStartedMix = true)) return
             cancel()
         }
         attemptedPreload = attempt
+        attemptedFadeMs = fadeDurationMs
         targetKey = target.key
         targetSongId = target.song.id
         val videoId = player.currentPlaybackResource.value?.videoId ?: player.currentSong.value?.id
