@@ -1,9 +1,6 @@
 name: Nightly
 
 on:
-  # Daily instead of per push to limit packaging costs.
-  schedule:
-    - cron: '0 3 * * *'
   workflow_dispatch:
 
 permissions:
@@ -18,7 +15,7 @@ jobs:
   version:
     name: Resolve nightly version
     if: github.ref == 'refs/heads/main'
-    runs-on: ${{ github.event_name == 'schedule' && 'blacksmith-2vcpu-ubuntu-2604;scheduling=flex' || 'blacksmith-2vcpu-ubuntu-2604' }}
+    runs-on: ubuntu-26.04
     timeout-minutes: 5
     outputs:
       value: ${{ steps.version.outputs.value }}
@@ -172,7 +169,7 @@ jobs:
     name: Write nightly notes
     needs: version
     if: needs.version.outputs.changed == 'true'
-    runs-on: ${{ github.event_name == 'schedule' && 'blacksmith-2vcpu-ubuntu-2604;scheduling=flex' || 'blacksmith-2vcpu-ubuntu-2604' }}
+    runs-on: ubuntu-26.04
     timeout-minutes: 10
     permissions:
       contents: read
@@ -237,7 +234,7 @@ jobs:
       && needs.windows.result == 'success' && needs.macos.result == 'success' && needs.ios.result == 'success'
       && (needs.windows-manager.result == 'success'
         || (needs.windows-manager.result == 'skipped' && needs.version.outputs.installer == 'false'))
-    runs-on: ${{ github.event_name == 'schedule' && 'blacksmith-2vcpu-ubuntu-2604;scheduling=flex' || 'blacksmith-2vcpu-ubuntu-2604' }}
+    runs-on: ubuntu-26.04
     timeout-minutes: 10
     permissions:
       contents: write
